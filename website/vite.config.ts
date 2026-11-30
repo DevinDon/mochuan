@@ -60,10 +60,18 @@ function fontTargetsPlugin() {
     writeBundle() {
       const dest = path.join(outDir, 'fonts')
       fs.rmSync(dest, { recursive: true, force: true })
-      // cache/ 是 500M 中间母版, 不进站点产物；只拷两个家族交付目录。
+      // cache/ 与 .otf/.ttf/.css 不进站点产物, 只保留两家族的 woff2。
       fs.cpSync(targets, dest, {
         recursive: true,
-        filter: (src) => !path.relative(targets, src).startsWith('cache'),
+        filter: (src) => {
+          const relativePath = path.relative(targets, src)
+          if (relativePath === '') return true
+          const segments = relativePath.split(path.sep)
+          const familyDir = segments[0]
+          if (familyDir !== 'mochuan-hei' && familyDir !== 'mochuan-song') return false
+          if (segments.length === 1) return true
+          return segments.length === 2 && path.extname(src) === '.woff2'
+        },
       })
       fs.copyFileSync(license, path.join(dest, 'LICENSE'))
     },

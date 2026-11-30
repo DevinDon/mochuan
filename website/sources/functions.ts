@@ -29,13 +29,13 @@ export const assetUrl = (path: string): string => {
   return new URL(path.replace(/^\/+/, ""), documentBase()).href
 }
 
-/** 交付文件下载地址：设了发布基址则直接指向最新 Release 页面，否则回退站内相对地址。 */
-export const releaseUrl = (sitePath: string, _asset?: string): string => {
+/** 交付文件下载地址：始终指向最新 Release 页面；注入了发布基址则优先用注入值。 */
+export const releaseUrl = (_sitePath: string, _asset?: string): string => {
   const baseUrl = import.meta.env.VITE_RELEASE_BASE_URL?.trim()
   if (baseUrl) {
     return baseUrl
   }
-  return assetUrl(sitePath)
+  return "https://github.com/DevinDon/mochuan/releases/latest"
 }
 
 /** 依次给出可能的资源地址：当前目录 → 文档基准 → 当前地址 → 站点根。
