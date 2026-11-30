@@ -1,0 +1,12 @@
+{
+  "name": "mochuan-e2e",
+  "private": true,
+  "scripts": {
+    "test": "node sources/verify.mjs && node sources/states.mjs && node sources/axis-1100.mjs"
+  },
+  "devDependencies": {
+    "pixelmatch": "^6.0.0",
+    "playwright": "1.65.1",
+    "pngjs": "^7.0.0"
+  }
+}
