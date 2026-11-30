@@ -21,8 +21,6 @@ export interface Deliverable {
   file: string
   /** 相对站点文档的下载路径，例如 fonts/mochuan-hei/mochuan-hei.otf。 */
   path: string
-  /** Release 中的资产文件名，与 targets/<家族目录> 中的交付文件名一致。 */
-  asset: string
   note: string
 }
 
@@ -77,7 +75,7 @@ const deliverables = (dir: string): Deliverable[] => {
     fmt: Deliverable["fmt"],
     file: string,
     note: string,
-  ): Deliverable => ({ group, fmt, file, path: `fonts/${dir}/${file}`, asset: file, note })
+  ): Deliverable => ({ group, fmt, file, path: `fonts/${dir}/${file}`, note })
   return [
     item("完整可变字体", "TTF", `${dir}.ttf`, "6763 字，桌面安装即用"),
     item("完整可变字体", "OTF", `${dir}.otf`, "OpenType 封装"),
