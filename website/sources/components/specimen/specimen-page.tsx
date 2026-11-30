@@ -16,7 +16,7 @@ import { Reveal } from "@/components/specimen/reveal"
 export const SpecimenPage = () => {
   const [familyKey, setFamilyKey] = usePersistentState<FamilyKey>("mochuan.family", "hei")
   const [wght, setWght] = usePersistentState("mochuan.wght", FAMILIES.hei.wghtDefault)
-  const [size, setSize] = usePersistentState("mochuan.size", 40)
+  const [size, setSize] = usePersistentState("mochuan.size", 24)
   const [calt, setCalt] = usePersistentState("mochuan.calt", true)
   // 临时对照：整页切到系统等宽，快速看出网页字体到底有没有生效。
   const [fallback, setFallback] = useState(false)
@@ -25,17 +25,17 @@ export const SpecimenPage = () => {
 
   // 历史存储可能落在另一款字体的字重区间外，进页面时先收拢到合法范围。
   useEffect(() => {
-    setWght((w) => Math.min(family.wghtMax, Math.max(family.wghtMin, w)))
+    setWght((w) => Math.round(Math.min(family.wghtMax, Math.max(family.wghtMin, w)) / 50) * 50)
   }, [family, setWght])
 
   useEffect(() => {
-    setSize((s) => Math.min(96, Math.max(16, s)))
+    setSize((s) => Math.min(96, Math.max(8, s)))
   }, [setSize])
 
   const switchFamily = (key: FamilyKey) => {
     const next = FAMILIES[key]
     setFamilyKey(key)
-    setWght((w) => Math.min(next.wghtMax, Math.max(next.wghtMin, w)))
+    setWght((w) => Math.round(Math.min(next.wghtMax, Math.max(next.wghtMin, w)) / 50) * 50)
   }
 
   const theme = {
@@ -56,7 +56,7 @@ export const SpecimenPage = () => {
           <a href="#top" className="flex items-baseline gap-3">
             <span className="font-song text-xl tracking-tight">墨川</span>
             <span className="font-hei text-[11px] text-muted-foreground">
-              中英合并等宽字体
+              中英等宽字体
             </span>
           </a>
           <nav className="hidden items-center gap-7 font-hei text-xs text-muted-foreground sm:flex">
