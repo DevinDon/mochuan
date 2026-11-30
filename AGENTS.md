@@ -1,0 +1,72 @@
+# AGENTS.md — 墨川项目约定
+
+## 项目定位
+墨川（Mochuan）是中英合并等宽字体项目，字体以 SIL OFL 1.1 发布。仓库同时包含字体构建工程与 React 展示站；根 README.md 是字体工程文档。
+
+## 目录结构
+
+```
+.
+├─ assets/          上游源字体（5 族，构建输入，必须入库）
+├─ sources/         字体构建脚本（Python + build.sh 统一入口）
+├─ targets/         交付物与中间产物（已 gitignore）
+│  ├─ mochuan-hei/、mochuan-song/   各 7 个交付文件
+│  └─ cache/{hei,song}/             中间产物，可删可重建
+├─ e2e/             Playwright 回归脚本（自带 node_modules）
+├─ website/         展示站
+│  ├─ sources/      React 源码，别名 @ 指向 ./sources
+│  ├─ assets/       站点图标 logo.svg
+│  ├─ targets/      站点构建产物（已 gitignore）
+│  └─ tsconfig.json 唯一 TS 配置
+├─ LICENSE          唯一字体许可证（OFL 1.1 + 上游版权与保留字体名声明）
+└─ README.md        字体工程文档
+```
+
+## 通用约定
+
+- 全拼命名，不用缩写：websocket 不写 ws、message 不写 msg。
+- 文件名与目录名一律小写字母 + 中划线（kebab-case），不用下划线、不用大写驼峰；React 组件标识符因 JSX 语法保留 PascalCase。
+- React 函数一律用 `const name = () => ...` 声明，不用 `function` 关键字；入口 app.tsx 用 `const App = ...` 加 `export default App`。
+- 自研 CLI 参数用介词短语形态（动作 + 位置项 + 介词短语），不用 `--xxx` 前缀；有副作用的自研脚本必须提供 `rehearsal` 预演模式，术语不用 dry-run。pnpm、node、pip 等第三方工具保持原生语法。
+- Python 模块文件名当前仍是 snake_case：中划线文件名不能被 `import` 语句解析，改动前须先解决导入方式，不得直接改文件名。
+
+## 字体构建
+
+命令均在仓库根执行：
+
+| 场景 | 命令 |
+|---|---|
+| 依赖安装 | `python3 -m pip install fonttools[woff] uharfbuzz otf2ttf brotli`（未固定版本） |
+| 源文件检查 | `bash sources/build.sh check` |
+| 全量构建 | `bash sources/build.sh hei` / `song` / `all`（串行，内存上限 2 GiB） |
+| 仅重导出 | `bash sources/build.sh export-hei` / `export-song`，可接可选位置母版参数 |
+| 端点细化 | `bash sources/build.sh refine-hei` / `refine-song` |
+| 交付验收 | `bash sources/build.sh verify` |
+| 连字扫描 | `python3 sources/verify_ligs.py targets/cache/hei/MochuanHei-master.ttf`（song 同构） |
+
+- 交付物只放 `targets/<家族目录>`，每族 7 个文件；中间产物只在 `targets/cache/`。
+- `cache/` 不进站点产物、不对外提供 HTTP 路由；字体许可证在根 `LICENSE`，经 `/fonts/LICENSE` 读取。
+- 交付版本常量 1.100 位于 sources/build_hei.py、sources/build_song.py、sources/export_fonts.py，改动须三处同步。
+- `assets/` 与 `sources/` 是构建输入，不可删；`targets/cache/` 可删后重建。
+
+## 展示站构建
+
+包管理器用 pnpm，所有命令从仓库根执行：
+
+| 场景 | 命令 |
+|---|---|
+| 安装与构建 | `pnpm -C website install && pnpm -C website run build`（`tsc -b && vite build`，产物 `website/targets/`） |
+| 开发 / 预览 / 检查 | `pnpm -C website run dev`（8000，strictPort）、`run preview`、`run lint` |
+| e2e | `cd e2e && node sources/verify.mjs && node sources/states.mjs && node sources/axis-1100.mjs`（需先起 8000 dev）；`node sources/subpath-links.mjs`、`node sources/subpath-test.mjs` 需先 `node sources/subpath-server.mjs`（8001） |
+
+- 字体通过 website/vite.config.ts 的 `fontTargetsPlugin` 以 `/fonts/*` URL 提供，构建时拷入 `website/targets/fonts/` 且排除 `cache/`；源码中字体 URL 写 `fonts/<家族>/<文件>`，不要放进 `website/assets/`。
+- Playwright 装在 `e2e/node_modules`，该目录自带 package.json 与 pnpm-lock.yaml，用 `pnpm -C e2e install` 安装。
+- e2e 截图落在 `e2e/targets/screenshots`，被根 `.gitignore` 的 `targets/` 规则忽略，不入库。
+- 视觉基线：`node sources/compare.mjs compare` 比对入库基线（默认 8 张，可跟图名缩窄；差异占比上限 0.01）；三个出图脚本在每次截图后自动比对，把 `baselines` 结果并入输出，任一失败置退出码 1。
+- 基线只在 ubuntu 更新（CI 装 `fonts-noto-cjk`），mac/win 只 compare 不 record；更新时先 `node sources/compare.mjs record <图名...> with rehearsal` 预演清单，确认后去掉 `with rehearsal` 执行 `node sources/compare.mjs record <图名...>` 落盘到 `e2e/baselines/` 并提交。
+- website/pnpm-workspace.yaml 的 `allowBuilds` 已固定为 false；若安装后缺内建二进制，按需对具体包改为 true。
+
+## 边界
+
+- `targets/`（含 `website/targets/`）、`__pycache__/`、`node_modules` 已忽略；`assets/`、`sources/`、根 `LICENSE` 必须入库。
+- 仓库初始化、推送与 GitHub Actions 配置须经用户明确授权后进行。
