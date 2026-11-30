@@ -112,8 +112,8 @@ const SONG_LIGATURES = MONASPACE_LIGATURES
 export const FAMILIES: Record<FamilyKey, FamilyMeta> = {
   hei: {
     key: "hei",
-    family: "mochuan-hei",
-    subsetFamily: "mochuan-hei-subset",
+    family: "Mochuan Hei",
+    subsetFamily: "Mochuan Hei Subset",
     cn: "墨川黑",
     slug: "MochuanHei",
     dir: "mochuan-hei",
@@ -176,8 +176,8 @@ export const FAMILIES: Record<FamilyKey, FamilyMeta> = {
   },
   song: {
     key: "song",
-    family: "mochuan-song",
-    subsetFamily: "mochuan-song-subset",
+    family: "Mochuan Song",
+    subsetFamily: "Mochuan Song Subset",
     cn: "墨川宋",
     slug: "MochuanSong",
     dir: "mochuan-song",

@@ -1,10 +1,11 @@
 import { chromium } from "playwright"
 
 const browser = await chromium.launch({ args: ["--no-sandbox", "--disable-dev-shm-usage"] })
+const SUBPORT = process.env.SUBPORT || 8001
 for (const url of [
-  "http://127.0.0.1:8001/preview/abc",
-  "http://127.0.0.1:8001/preview/abc/",
-  "http://127.0.0.1:8001/preview/abc/?base=1",
+  `http://127.0.0.1:${SUBPORT}/preview/abc`,
+  `http://127.0.0.1:${SUBPORT}/preview/abc/`,
+  `http://127.0.0.1:${SUBPORT}/preview/abc/?base=1`,
 ]) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
   const page = await ctx.newPage()

@@ -8,7 +8,7 @@ const DIST = path.join(ROOT, "website", "targets")
 const PUBLIC = path.join(ROOT, "website", "assets")
 const TARGETS = path.join(ROOT, "targets")
 const LICENSE = path.join(ROOT, "LICENSE")
-const PORT = 8001
+const PORT = process.env.SUBPORT || 8001
 
 const MIME = {
   ".html": "text/html; charset=utf-8",

@@ -381,7 +381,7 @@ def export(vf_path, family, slug, outdir=None, extra_text="",
     css = f"""/* {family} / {family_cn or family} — 全集优先，子集兜底。
    把字体文件与本 CSS 放在同一目录，或按实际部署路径改 src。 */
 @font-face {{
-  font-family: "{base}";
+  font-family: "{family}";
   src: url("./{base}.woff2") format("woff2"),
        url("./{base}.ttf") format("truetype");
   font-weight: 100 900;
@@ -389,7 +389,7 @@ def export(vf_path, family, slug, outdir=None, extra_text="",
   font-display: swap;
 }}
 @font-face {{
-  font-family: "{base}-subset";
+  font-family: "{family} Subset";
   src: url("./{base}-subset.woff2") format("woff2"),
        url("./{base}-subset.ttf") format("truetype");
   font-weight: 100 900;            /* 单档静态轮廓，加载期间顶住所有字重 */
@@ -401,7 +401,7 @@ def export(vf_path, family, slug, outdir=None, extra_text="",
    按栈先用体积更小的子集顶上任意字重；完整 VF 到位后覆盖全部字形与真实
    字重。换另一款字体时，把类名与字体名换成对应系列即可。 */
 .{base} {{
-  font-family: "{base}", "{base}-subset", ui-monospace, monospace;
+  font-family: "{family}", "{family} Subset", ui-monospace, monospace;
   font-feature-settings: {feature_css};
 }}
 """

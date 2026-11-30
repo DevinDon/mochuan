@@ -7,18 +7,18 @@
 /* 当前展示哪一款、连字开没开，都由页面根节点的两个自定义属性决定；
    组件里保留 font-mochuan 类即可自动跟随。 */
 .font-mochuan {
-  font-family: var(--specimen-font, "mochuan-hei", "mochuan-hei-subset"), ui-monospace,
+  font-family: var(--specimen-font, "Mochuan Hei", "Mochuan Hei Subset"), ui-monospace,
     SFMono-Regular, Menlo, monospace;
   font-feature-settings: var(--specimen-features, "calt" 1, "liga" 1);
 }
 
 /* 固定字族：界面/正文用黑体，标题/题签用宋体，不随样张切换漂移。 */
 .font-hei {
-  font-family: "mochuan-hei", "mochuan-hei-subset", ui-monospace, SFMono-Regular, Menlo,
+  font-family: "Mochuan Hei", "Mochuan Hei Subset", ui-monospace, SFMono-Regular, Menlo,
     monospace;
 }
 .font-song {
-  font-family: "mochuan-song", "mochuan-song-subset", "Songti SC", serif;
+  font-family: "Mochuan Song", "Mochuan Song Subset", "Songti SC", serif;
 }
 
 /* 连字带：缓慢横向滚动，尊重系统减弱动效设置 */
@@ -107,7 +107,7 @@ body::before {
 
 body {
   margin: 0;
-  font-family: "mochuan-hei", "mochuan-hei-subset", system-ui, -apple-system, "Segoe UI",
+  font-family: "Mochuan Hei", "Mochuan Hei Subset", system-ui, -apple-system, "Segoe UI",
     Roboto, "Helvetica Neue", sans-serif;
   background-color: hsl(var(--background));
   color: hsl(var(--foreground));

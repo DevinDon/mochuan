@@ -59,6 +59,7 @@
 | 开发 / 预览 / 检查 | `pnpm -C website run dev`（8000，strictPort）、`run preview`、`run lint` |
 | e2e | `cd e2e && node sources/verify.mjs && node sources/states.mjs && node sources/axis-1100.mjs`（需先起 8000 dev）；`node sources/subpath-links.mjs`、`node sources/subpath-test.mjs` 需先 `node sources/subpath-server.mjs`（8001） |
 
+- `PORT`/`SUBPORT` 可覆盖默认 8000/8001（dev/preview 与 e2e 脚本读取）；CI 不设即默认。
 - 字体通过 website/vite.config.ts 的 `fontTargetsPlugin` 以 `/fonts/*` URL 提供，构建时拷入 `website/targets/fonts/` 且排除 `cache/`；源码中字体 URL 写 `fonts/<家族>/<文件>`，不要放进 `website/assets/`。
 - Playwright 装在 `e2e/node_modules`，该目录自带 package.json 与 pnpm-lock.yaml，用 `pnpm -C e2e install` 安装。
 - e2e 截图落在 `e2e/targets/screenshots`，被根 `.gitignore` 的 `targets/` 规则忽略，不入库。

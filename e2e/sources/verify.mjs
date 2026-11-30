@@ -2,7 +2,7 @@ import { chromium } from "playwright"
 import { fileURLToPath } from "node:url"
 import { compare, GATED } from "./compare.mjs"
 
-const URL = "http://127.0.0.1:8000/"
+const URL = "http://127.0.0.1:" + (process.env.PORT || 8000) + "/"
 const out = (name) => fileURLToPath(new globalThis.URL("../targets/screenshots/" + name, import.meta.url))
 
 const browser = await chromium.launch({

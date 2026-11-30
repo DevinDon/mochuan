@@ -31,12 +31,12 @@ targets/
    └─ mochuan-song.css                              CSS 声明（全集优先、子集兜底）
 ```
 
-CSS 里的字体名是这四个：`mochuan-hei`（全集）、`mochuan-hei-subset`（子集）、
-`mochuan-song`、`mochuan-song-subset`。用法是把完整 VF 排在前面、子集排在后面：
+CSS 里的字体名是这四个：`Mochuan Hei`（全集）、`Mochuan Hei Subset`（子集）、
+`Mochuan Song`、`Mochuan Song Subset`。用法是把完整 VF 排在前面、子集排在后面：
 
 ```css
 .my-code {
-  font-family: "mochuan-hei", "mochuan-hei-subset", ui-monospace, monospace;
+  font-family: "Mochuan Hei", "Mochuan Hei Subset", ui-monospace, monospace;
 }
 ```
 
@@ -582,10 +582,10 @@ vendor:      MCS
 |---|---|---|
 | `mochuan-hei/{mochuan-hei.ttf,otf,woff2}` | GB2312 6763 + 西文/符号 | 完整版：桌面安装、网页全量 |
 | `mochuan-hei/mochuan-hei-subset.{ttf,otf,woff2}` | GB2312 一级 3755 + 西文/符号 | 前端子集（固定 400） |
-| `mochuan-hei/mochuan-hei.css` | — | CSS 声明：`mochuan-hei` / `mochuan-hei-subset` |
+| `mochuan-hei/mochuan-hei.css` | — | CSS 声明：`Mochuan Hei` / `Mochuan Hei Subset` |
 | `mochuan-song/{mochuan-song.ttf,otf,woff2}` | 同上 | 完整版 |
 | `mochuan-song/mochuan-song-subset.{ttf,otf,woff2}` | 同上 | 前端子集（固定 400） |
-| `mochuan-song/mochuan-song.css` | — | CSS 声明：`mochuan-song` / `mochuan-song-subset` |
+| `mochuan-song/mochuan-song.css` | — | CSS 声明：`Mochuan Song` / `Mochuan Song Subset` |
 
 CSS 文件里声明两套 `@font-face`（全集 100–900 可变 + 子集单档），并给出把完整
 VF 排在前面、子集排在后面的类名示例；完整字体加载期间由子集顶住所有字重，

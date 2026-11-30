@@ -3,10 +3,11 @@ import { fileURLToPath } from "node:url"
 import { compare } from "./compare.mjs"
 
 const browser = await chromium.launch({ args: ["--no-sandbox", "--disable-dev-shm-usage"] })
+const SUBPORT = process.env.SUBPORT || 8001
 const cases = [
-  { name: "prefix with slash", url: "http://127.0.0.1:8001/preview/abc/" },
-  { name: "prefix no slash", url: "http://127.0.0.1:8001/preview/abc" },
-  { name: "prefix + base tag", url: "http://127.0.0.1:8001/preview/abc/?base=1" },
+  { name: "prefix with slash", url: `http://127.0.0.1:${SUBPORT}/preview/abc/` },
+  { name: "prefix no slash", url: `http://127.0.0.1:${SUBPORT}/preview/abc` },
+  { name: "prefix + base tag", url: `http://127.0.0.1:${SUBPORT}/preview/abc/?base=1` },
 ]
 
 const results = []

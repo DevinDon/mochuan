@@ -22,20 +22,20 @@ export const Colophon = ({ family, onFamily }: Props) => {
   const features = family.featuresOn
 
   const css = `@font-face {
-  font-family: "${family.dir}";
+  font-family: "${family.family}";
   src: url("./fonts/${family.dir}/${family.dir}.woff2") format("woff2");
   font-weight: 100 900;
   font-display: swap;
 }
 @font-face {
-  font-family: "${family.dir}-subset";
+  font-family: "${family.subsetFamily}";
   src: url("./fonts/${family.dir}/${family.dir}-subset.woff2") format("woff2");
   font-weight: 100 900;            /* 单档轮廓，加载期间顶住所有字重 */
   font-display: swap;
 }
 
 .mochuan {
-  font-family: "${family.dir}", "${family.dir}-subset", monospace;
+  font-family: "${family.family}", "${family.subsetFamily}", monospace;
   font-feature-settings: ${features};
 }`
 

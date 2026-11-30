@@ -5,7 +5,7 @@ const ctx = await browser.newContext({ viewport: { width: 1440, height: 1100 } }
 const page = await ctx.newPage()
 const failed = []
 page.on("requestfailed", (r) => failed.push(`${r.url()} :: ${r.failure()?.errorText}`))
-await page.goto("http://127.0.0.1:8000/", { waitUntil: "domcontentloaded" })
+await page.goto("http://127.0.0.1:" + (process.env.PORT || 8000) + "/", { waitUntil: "domcontentloaded" })
 await page.waitForFunction(
   () => /已加载/.test(document.querySelector("section [aria-live='polite']")?.textContent || ""),
   null,
