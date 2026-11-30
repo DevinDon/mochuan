@@ -37,10 +37,29 @@ jobs:
           cache: pnpm
           cache-dependency-path: '**/pnpm-lock.yaml'
 
-      - name: Build fonts
+      - name: Fetch fonts from latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          if gh release download latest --repo "$GITHUB_REPOSITORY" \
+            --pattern 'mochuan-*.woff2' --dir release-assets --clobber; then
+            mkdir -p targets/mochuan-hei targets/mochuan-song
+            mv release-assets/mochuan-hei*.woff2 targets/mochuan-hei/
+            mv release-assets/mochuan-song*.woff2 targets/mochuan-song/
+            hei_count=$(find targets/mochuan-hei -name '*.woff2' -type f | wc -l)
+            song_count=$(find targets/mochuan-song -name '*.woff2' -type f | wc -l)
+            if [ "$hei_count" -eq 2 ] && [ "$song_count" -eq 2 ]; then
+              echo "Fetched fonts from latest release."
+              exit 0
+            fi
+            echo "Release assets incomplete: hei=$hei_count song=$song_count"
+          else
+            echo "gh release download failed."
+          fi
+          echo "Falling back to font build."
           python3 -m pip install 'fonttools[woff]' uharfbuzz otf2ttf brotli
-          bash sources/build.sh all
+          build_target=all
+          bash sources/build.sh "$build_target"
 
       - name: Install CJK fonts
         run: sudo apt-get update && sudo apt-get install -y fonts-noto-cjk
