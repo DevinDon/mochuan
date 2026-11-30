@@ -65,7 +65,7 @@ jobs:
           node e2e/sources/subpath-server.mjs > /tmp/mochuan-subpath-server.log 2>&1 &
           echo $! > /tmp/mochuan-subpath-server.pid
           curl --fail --silent --show-error --retry 60 --retry-connrefused --retry-delay 1 http://127.0.0.1:8000/ > /dev/null
-          curl --fail --silent --show-error --retry 60 --retry-connrefused --retry-delay 1 http://127.0.0.1:8001/ > /dev/null
+          curl --fail --silent --show-error --retry 60 --retry-connrefused --retry-delay 1 http://127.0.0.1:8001/preview/abc/ > /dev/null
 
       - name: Run e2e baseline gate
         run: |
