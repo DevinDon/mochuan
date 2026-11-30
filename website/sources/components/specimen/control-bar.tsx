@@ -73,7 +73,7 @@ export const ControlBar = ({
           </div>
 
           <div className="flex items-center gap-x-7">
-            <label className="flex flex-1 min-w-[120px] md:max-w-[320px] items-center">
+            <label className="flex flex-1 min-w-[120px] max-w-[140px] md:max-w-[320px] items-center">
               <span className="flex items-center gap-3">
                 <span className="w-8 shrink-0 font-hei text-[11px] text-muted-foreground">
                   字重
@@ -94,7 +94,7 @@ export const ControlBar = ({
               </span>
             </label>
 
-            <label className="flex flex-1 min-w-[120px] md:max-w-[320px] items-center gap-3">
+            <label className="flex flex-1 min-w-[120px] max-w-[140px] md:max-w-[320px] items-center gap-3">
               <span className="w-8 shrink-0 font-hei text-[11px] text-muted-foreground">
                 字号
               </span>
