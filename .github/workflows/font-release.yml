@@ -2,8 +2,11 @@ name: Font Release
 
 on:
   push:
-    tags:
-      - 'v*'
+    branches:
+      - main
+    paths:
+      - 'sources/**'
+      - 'assets/**'
   workflow_dispatch:
 
 permissions:
@@ -48,8 +51,12 @@ jobs:
             targets/mochuan-song
           if-no-files-found: error
 
-      - name: Create GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Publish latest Release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" release-assets/* --generate-notes
+        run: |
+          if gh release view latest > /dev/null 2>&1; then
+            gh release upload latest release-assets/* --clobber
+          else
+            gh release create latest release-assets/* --title 最新构建 --notes "此 Release 由 GitHub Actions 自动构建并持续更新"
+          fi
