@@ -17,6 +17,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-python@v5
         with:
@@ -100,13 +102,32 @@ jobs:
           cp targets/mochuan-song/* release-assets/
           cp LICENSE release-assets/LICENSE.txt
 
+      - name: Generate Release notes
+        run: |
+          {
+            echo "墨川黑 / 墨川宋 · 版本 $FONT_VERSION · SIL Open Font License 1.1"
+            echo ""
+            echo "## 交付物"
+            for family in mochuan-hei mochuan-song; do
+              echo "- $family："
+              for file in targets/$family/*; do
+                echo "  - $(basename "$file")"
+              done
+            done
+            echo "- LICENSE.txt（SIL Open Font License 1.1）"
+            echo ""
+            echo "## 变更日志"
+            git log --oneline -20 -- sources/ assets/ LICENSE
+          } > release-notes.txt
+          cat release-notes.txt
+
       - name: Publish latest Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           if gh release view latest > /dev/null 2>&1; then
-            gh release edit latest --title "版本 $FONT_VERSION"
+            gh release edit latest --title "版本 $FONT_VERSION" --notes "$(cat release-notes.txt)"
             gh release upload latest release-assets/* --clobber
           else
-            gh release create latest release-assets/* --title "版本 $FONT_VERSION" --notes "此 Release 由 GitHub Actions 自动构建并持续更新"
+            gh release create latest release-assets/* --title "版本 $FONT_VERSION" --notes-file release-notes.txt
           fi
