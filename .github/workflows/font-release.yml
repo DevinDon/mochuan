@@ -36,20 +36,64 @@ jobs:
           python3 sources/verify_ligs.py targets/cache/hei/MochuanHei-master.ttf
           python3 sources/verify_ligs.py targets/cache/song/MochuanSong-master.ttf
 
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.23.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.16.0
+          cache: pnpm
+          cache-dependency-path: '**/pnpm-lock.yaml'
+
+      - name: Install CJK fonts
+        run: sudo apt-get update && sudo apt-get install -y fonts-noto-cjk
+
+      - name: Install site and e2e dependencies
+        run: |
+          pnpm -C website install --frozen-lockfile
+          pnpm -C e2e install --frozen-lockfile
+
+      - name: Install Playwright browser
+        run: pnpm -C e2e exec playwright install --with-deps chromium
+
+      - name: Build site
+        run: pnpm -C website run build
+
+      - name: Start preview servers
+        run: |
+          pnpm -C website run dev > /tmp/mochuan-website-dev.log 2>&1 &
+          echo $! > /tmp/mochuan-website-dev.pid
+          node e2e/sources/subpath-server.mjs > /tmp/mochuan-subpath-server.log 2>&1 &
+          echo $! > /tmp/mochuan-subpath-server.pid
+          curl --fail --silent --show-error --retry 60 --retry-connrefused --retry-delay 1 http://127.0.0.1:8000/ > /dev/null
+          curl --fail --silent --show-error --retry 60 --retry-connrefused --retry-delay 1 http://127.0.0.1:8001/preview/abc/ > /dev/null
+
+      - name: Run e2e baseline gate
+        run: |
+          pnpm -C e2e test
+          (cd e2e && node sources/subpath-test.mjs)
+
+      - name: Upload screenshots on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-screenshots
+          path: e2e/targets/screenshots
+          if-no-files-found: ignore
+
+      - name: Stop preview servers
+        if: always()
+        run: |
+          kill "$(cat /tmp/mochuan-website-dev.pid)" 2>/dev/null || true
+          kill "$(cat /tmp/mochuan-subpath-server.pid)" 2>/dev/null || true
+
       - name: Prepare release assets
         run: |
           mkdir -p release-assets
           cp targets/mochuan-hei/* release-assets/
           cp targets/mochuan-song/* release-assets/
           cp LICENSE release-assets/LICENSE.txt
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: mochuan-fonts
-          path: |
-            targets/mochuan-hei
-            targets/mochuan-song
-          if-no-files-found: error
 
       - name: Publish latest Release
         env:
