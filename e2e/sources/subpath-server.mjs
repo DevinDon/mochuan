@@ -65,7 +65,16 @@ http
       return file(res, path.join(PUBLIC, "logo.svg"))
     }
 
-    // 打包资源仍是根绝对路径
+    // 子路径下的打包资源（base 改相对 + ?base=1 注入 <base> 后走这里）
+    if (p.startsWith("/preview/abc/assets/")) {
+      return file(res, path.join(DIST, p.slice("/preview/abc/".length)))
+    }
+    // 无尾斜杠子路径下 base:'./' 把相对资源解析到 /preview/assets/
+    if (p.startsWith("/preview/assets/")) {
+      return file(res, path.join(DIST, p.slice("/preview/".length)))
+    }
+
+    // 根绝对路径打包资源（未注入 <base> 时）
     if (p.startsWith("/assets/")) {
       return file(res, path.join(DIST, p.slice(1)))
     }
