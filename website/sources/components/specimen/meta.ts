@@ -39,8 +39,6 @@ export interface FamilyMeta {
   wghtMin: number
   wghtMax: number
   wghtDefault: number
-  /** 滑杆旁的覆盖范围提示（现为全档 100-900 全程可调）。 */
-  effectiveNote: string
   weightRows: WeightRow[]
   ligatureLabel: string
   featuresOn: string
@@ -124,7 +122,6 @@ export const FAMILIES: Record<FamilyKey, FamilyMeta> = {
     wghtMin: 100,
     wghtMax: 900,
     wghtDefault: 400,
-    effectiveNote: "字重轴 100-900 全程可调",
     weightRows: [
       { w: 100, name: "Thin", zh: "极细" },
       { w: 200, name: "ExtraLight", zh: "特细" },
@@ -188,7 +185,6 @@ export const FAMILIES: Record<FamilyKey, FamilyMeta> = {
     wghtMin: 100,
     wghtMax: 900,
     wghtDefault: 400,
-    effectiveNote: "字重轴 100-900 全程可调",
     weightRows: [
       { w: 100, name: "Thin", zh: "极细" },
       { w: 200, name: "ExtraLight", zh: "特细" },

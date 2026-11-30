@@ -27,7 +27,7 @@ export const ControlBar = ({
     <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/90 backdrop-blur-xl">
       <div className="mx-auto max-w-7xl px-5 py-3 lg:px-10">
         <div className="flex flex-col gap-y-3 lg:flex-row lg:items-center lg:gap-x-7">
-          <div className="flex items-center gap-x-4">
+          <div className="flex items-center justify-between gap-x-4">
             <div
               className="flex shrink-0 items-center gap-3"
               role="group"
@@ -73,7 +73,7 @@ export const ControlBar = ({
           </div>
 
           <div className="flex items-center gap-x-7">
-            <label className="flex flex-1 min-w-[120px] flex-col gap-1">
+            <label className="flex flex-1 min-w-[120px] md:max-w-[320px] items-center">
               <span className="flex items-center gap-3">
                 <span className="w-8 shrink-0 font-hei text-[11px] text-muted-foreground">
                   字重
@@ -92,12 +92,9 @@ export const ControlBar = ({
                   {wght}
                 </span>
               </span>
-              <span className="hidden pl-11 font-hei text-[10px] leading-4 text-muted-foreground/80 md:block">
-                {family.effectiveNote}
-              </span>
             </label>
 
-            <label className="flex flex-1 min-w-[120px] items-center gap-3">
+            <label className="flex flex-1 min-w-[120px] md:max-w-[320px] items-center gap-3">
               <span className="w-8 shrink-0 font-hei text-[11px] text-muted-foreground">
                 字号
               </span>
