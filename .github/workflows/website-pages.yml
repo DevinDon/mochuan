@@ -1,0 +1,117 @@
+name: Website Pages
+
+on:
+  workflow_run:
+    workflows:
+      - 'Font Release'
+    types:
+      - completed
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: ${{ github.event.workflow_run == null || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.23.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.16.0
+          cache: pnpm
+          cache-dependency-path: '**/pnpm-lock.yaml'
+
+      - name: Download fonts from triggering run
+        if: ${{ github.event.workflow_run != null }}
+        uses: actions/download-artifact@v4
+        with:
+          name: mochuan-fonts
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+          path: targets
+
+      - name: Build fonts on manual dispatch
+        if: ${{ github.event.workflow_run == null }}
+        run: |
+          python3 -m pip install 'fonttools[woff]' uharfbuzz otf2ttf brotli
+          bash sources/build.sh all
+
+      - name: Install CJK fonts
+        run: sudo apt-get update && sudo apt-get install -y fonts-noto-cjk
+
+      - name: Install site and e2e dependencies
+        run: |
+          pnpm -C website install --frozen-lockfile
+          pnpm -C e2e install --frozen-lockfile
+
+      - name: Install Playwright browser
+        run: pnpm -C e2e exec playwright install --with-deps chromium
+
+      - name: Build site
+        env:
+          VITE_RELEASE_BASE_URL: ${{ github.server_url }}/${{ github.repository }}/releases/latest/download
+        run: pnpm -C website run build
+
+      - name: Start preview servers
+        run: |
+          pnpm -C website run dev > /tmp/mochuan-website-dev.log 2>&1 &
+          echo $! > /tmp/mochuan-website-dev.pid
+          node e2e/sources/subpath-server.mjs > /tmp/mochuan-subpath-server.log 2>&1 &
+          echo $! > /tmp/mochuan-subpath-server.pid
+          curl --fail --silent --show-error --retry 60 --retry-connrefused --retry-delay 1 http://127.0.0.1:8000/ > /dev/null
+          curl --fail --silent --show-error --retry 60 --retry-connrefused --retry-delay 1 http://127.0.0.1:8001/ > /dev/null
+
+      - name: Run e2e baseline gate
+        run: |
+          pnpm -C e2e test
+          (cd e2e && node sources/subpath-test.mjs)
+
+      - name: Upload screenshots on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-screenshots
+          path: e2e/targets/screenshots
+          if-no-files-found: ignore
+
+      - name: Stop preview servers
+        if: always()
+        run: |
+          kill "$(cat /tmp/mochuan-website-dev.pid)" 2>/dev/null || true
+          kill "$(cat /tmp/mochuan-subpath-server.pid)" 2>/dev/null || true
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: website/targets
+
+  deploy:
+    needs: build
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
