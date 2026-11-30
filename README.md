@@ -12,7 +12,7 @@
 
 | 墨川黑 | 墨川宋 |
 |---|---|
-| <img src="e2e/baselines/01-hei-top.png" width="45%"> | <img src="e2e/baselines/02-song-top.png" width="45%"> |
+| <img src="e2e/baselines/01-hei-top.png" alt="墨川黑"> | <img src="e2e/baselines/02-song-top.png" alt="墨川宋"> |
 
 ## 交付物
 
