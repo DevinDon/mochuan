@@ -26,8 +26,7 @@ export const ControlBar = ({
   return (
     <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/90 backdrop-blur-xl">
       <div className="mx-auto max-w-7xl px-5 py-3 lg:px-10">
-        <div className="flex flex-col gap-y-3 lg:flex-row lg:items-center lg:gap-x-7">
-          <div className="flex items-center justify-between gap-x-4">
+        <div className="grid grid-cols-2 gap-x-4 gap-y-3 lg:grid-cols-4 lg:items-center">
             <div
               className="flex shrink-0 items-center gap-3"
               role="group"
@@ -70,10 +69,8 @@ export const ControlBar = ({
             >
               连字 {calt ? "开" : "关"}
             </button>
-          </div>
 
-          <div className="flex items-center gap-x-7">
-            <label className="flex flex-1 min-w-[120px] max-w-[140px] md:max-w-[320px] items-center">
+            <label className="flex w-full min-w-[120px] items-center">
               <span className="flex items-center gap-3">
                 <span className="w-8 shrink-0 font-hei text-[11px] text-muted-foreground">
                   字重
@@ -94,7 +91,7 @@ export const ControlBar = ({
               </span>
             </label>
 
-            <label className="flex flex-1 min-w-[120px] max-w-[140px] md:max-w-[320px] items-center gap-3">
+            <label className="flex w-full min-w-[120px] items-center gap-3">
               <span className="w-8 shrink-0 font-hei text-[11px] text-muted-foreground">
                 字号
               </span>
@@ -112,7 +109,6 @@ export const ControlBar = ({
                 {size}
               </span>
             </label>
-          </div>
         </div>
       </div>
     </div>
