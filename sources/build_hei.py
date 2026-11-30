@@ -288,7 +288,7 @@ log(f"[3] VF built: axes={[(a.axisTag,a.minValue,a.defaultValue,a.maxValue) for 
 
 # ---------- 第 4 步: 改名 + OFL 许可 ----------
 import export_fonts
-VER = "Version 1.100"
+VER = "Version 1"
 COPY = f"Copyright {2026} {PUBLISHER}."
 export_fonts.apply_names(vf, FAMILY, VER, COPY, FAMILY_CN, PUBLISHER, styles=STYLES, vendor="MCH")
 vf.save(MASTER_VF)

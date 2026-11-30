@@ -46,7 +46,7 @@
 
 - 交付物只放 `targets/<家族目录>`，每族 7 个文件；中间产物只在 `targets/cache/`。
 - `cache/` 不进站点产物、不对外提供 HTTP 路由；字体许可证在根 `LICENSE`，经 `/fonts/LICENSE` 读取。
-- 交付版本常量 1.100 位于 sources/build_hei.py、sources/build_song.py、sources/export_fonts.py，改动须三处同步。
+- 交付版本常量 1 位于 sources/build_hei.py、sources/build_song.py、sources/export_fonts.py，改动须三处同步。
 - `assets/` 与 `sources/` 是构建输入，不可删；`targets/cache/` 可删后重建。
 
 ## 展示站构建
