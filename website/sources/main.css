@@ -1,0 +1,161 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* 展示用可变字体在 index.html 里注册：路径相对当前文档，子路径预览也能取到。 */
+
+/* 当前展示哪一款、连字开没开，都由页面根节点的两个自定义属性决定；
+   组件里保留 font-mochuan 类即可自动跟随。 */
+.font-mochuan {
+  font-family: var(--specimen-font, "mochuan-hei", "mochuan-hei-subset"), ui-monospace,
+    SFMono-Regular, Menlo, monospace;
+  font-feature-settings: var(--specimen-features, "calt" 1, "liga" 1);
+}
+
+/* 固定字族：界面/正文用黑体，标题/题签用宋体，不随样张切换漂移。 */
+.font-hei {
+  font-family: "mochuan-hei", "mochuan-hei-subset", ui-monospace, SFMono-Regular, Menlo,
+    monospace;
+}
+.font-song {
+  font-family: "mochuan-song", "mochuan-song-subset", "Songti SC", serif;
+}
+
+/* 连字带：缓慢横向滚动，尊重系统减弱动效设置 */
+@keyframes marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+.animate-marquee {
+  display: inline-block;
+  animation: marquee 64s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-marquee {
+    animation: none;
+  }
+}
+
+/* 进场：极轻地上浮淡入 */
+.reveal {
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.reveal.is-in {
+  opacity: 1;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+
+/* 墨底纸白：全站单一深色主题，只用 token，组件层不写死颜色。 */
+:root {
+  color-scheme: dark;
+  --background: 220 9% 5%;
+  --foreground: 40 18% 91%;
+  --card: 220 8% 8%;
+  --card-foreground: 40 18% 91%;
+  --popover: 220 8% 8%;
+  --popover-foreground: 40 18% 91%;
+  --primary: 40 20% 92%;
+  --primary-foreground: 220 9% 6%;
+  --secondary: 220 7% 12%;
+  --secondary-foreground: 40 12% 86%;
+  --muted: 220 6% 14%;
+  --muted-foreground: 40 7% 58%;
+  --accent: 220 7% 16%;
+  --accent-foreground: 40 14% 88%;
+  --destructive: 2 45% 56%;
+  --destructive-foreground: 40 20% 95%;
+  --border: 220 6% 17%;
+  --input: 220 6% 20%;
+  --ring: 40 14% 78%;
+  --radius: 0.25rem;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+  background-color: hsl(var(--background));
+}
+
+#root {
+  position: relative;
+  z-index: 1;
+}
+
+/* 一层极淡的墨晕，像宣纸上的水痕；固定在视口，不随内容滚动重绘。 */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(58% 48% at 82% 4%, hsl(var(--foreground) / 0.055), transparent 70%),
+    radial-gradient(46% 42% at 8% 34%, hsl(var(--foreground) / 0.032), transparent 72%);
+}
+
+body {
+  margin: 0;
+  font-family: "mochuan-hei", "mochuan-hei-subset", system-ui, -apple-system, "Segoe UI",
+    Roboto, "Helvetica Neue", sans-serif;
+  background-color: hsl(var(--background));
+  color: hsl(var(--foreground));
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: hsl(var(--foreground));
+  color: hsl(var(--background));
+}
+
+*:focus-visible {
+  outline: 2px solid hsl(var(--ring) / 0.7);
+  outline-offset: 2px;
+}
+
+/* 底部控制条里的一条细轨：黑底上仍清楚的象牙色滑块。 */
+.range-ink {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 1px;
+  background: hsl(var(--foreground) / 0.22);
+  cursor: pointer;
+}
+.range-ink::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 11px;
+  height: 11px;
+  border-radius: 999px;
+  background: hsl(var(--primary));
+  border: 2px solid hsl(var(--background));
+}
+.range-ink::-moz-range-thumb {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: hsl(var(--primary));
+  border: 2px solid hsl(var(--background));
+}
+.range-ink::-moz-range-track {
+  height: 1px;
+  background: hsl(var(--foreground) / 0.22);
+}
+
+/* 中英混排对齐兜底 */
+.cjk-latin {
+  font-size-adjust: 0.56;
+  vertical-align: var(--cjk-latin-shift, -0.15em);
+}
