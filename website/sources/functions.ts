@@ -29,6 +29,16 @@ export const assetUrl = (path: string): string => {
   return new URL(path.replace(/^\/+/, ""), documentBase()).href
 }
 
+/** 交付文件下载地址：设了发布基址则指向最新 Release 资产，否则回退站内相对地址。 */
+export const releaseUrl = (sitePath: string, asset: string): string => {
+  const baseUrl = import.meta.env.VITE_RELEASE_BASE_URL?.trim()
+  if (baseUrl) {
+    const withTrailingSlash = baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`
+    return new URL(asset, withTrailingSlash).href
+  }
+  return assetUrl(sitePath)
+}
+
 /** 依次给出可能的资源地址：当前目录 → 文档基准 → 当前地址 → 站点根。
  *  预览环境对前缀的处理不一致，逐个探测，哪个能取到文件就用哪个。 */
 export const assetCandidates = (path: string): string[] => {

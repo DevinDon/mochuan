@@ -71,6 +71,7 @@ function fontTargetsPlugin() {
 }
 
 export default defineConfig({
+  base: './',
   publicDir: 'assets',
   build: {
     outDir: 'targets',

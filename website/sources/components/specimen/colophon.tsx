@@ -6,7 +6,7 @@ import {
   type FamilyMeta,
 } from "@/components/specimen/meta"
 import { SectionHead } from "@/components/specimen/section-head"
-import { assetUrl } from "@/functions"
+import { assetUrl, releaseUrl } from "@/functions"
 
 const GROUPS = ["完整可变字体", "前端子集"] as const
 
@@ -88,7 +88,7 @@ export const Colophon = ({ family, onFamily }: Props) => {
                 .map((d) => (
                   <li key={d.file} className="border-b border-border">
                     <a
-                      href={assetUrl(d.path)}
+                      href={releaseUrl(d.path, d.asset)}
                       download
                       className="group flex flex-wrap items-baseline gap-x-4 gap-y-1 py-3 transition-colors hover:text-foreground"
                     >
