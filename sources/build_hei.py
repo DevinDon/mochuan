@@ -1,0 +1,328 @@
+#!/usr/bin/env python3
+# 墨川黑管线（思源黑体 + Monaspace Argon，与墨川宋「思源宋体 + Monaspace Xenon」同构）:
+#   Monaspace Argon Var (TrueType VF, uPM 2000, wght 200-800)
+#     -> 逐档钉死 wght/wdth/slnt 并等比缩放到 uPM 1000
+#   思源黑体 VF -> 六档静态母版 (100/300/400/500/700/900)
+#   Merger 合并 (Argon 在前保住西文原名与 liga/ss 字形引用, 思源重名字形作 .1 副本)
+#   规范化符号 -> 裁字集 -> designspace -> varLib.build 重建 VF -> 改名/许可 -> 验证 -> 导出
+#
+# 覆盖规则与宋体完全一致: 凡 Argon 有的西文/符号码位, 一律取 Argon 的轮廓;
+# 中文与 Argon 没有的码位落回思源黑体。✗ ✓ 等符号因此同源于 Argon, 不再拼接。
+import os, sys, time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent                 # 仓库根
+ASSETS = ROOT / "assets"
+BUILD = ROOT / "targets" / "cache" / "hei"
+BUILD.mkdir(parents=True, exist_ok=True)
+os.chdir(BUILD)
+
+# 字体身份参数：一处改名，全流程(母版 → VF → 7 个交付物)跟着走。
+FAMILY = "Mochuan Hei"
+FAMILY_CN = "墨川黑"
+PUBLISHER = "Mochuan Project Authors"
+SLUG = "MochuanHei"
+MASTER_VF = "MochuanHei-master.ttf"     # 全流程只产出的这一枚完整 VF 母体
+
+WEIGHTS = [100, 300, 400, 500, 700, 900]
+# Argon 轴只有 200-800：100 取最细的 200、900 取最粗的 800，其余取同名真实档。
+# 六母版网格下 200 由 100→300 插值、800 由 700→900 插值得到，故端点与邻档天然不同形。
+ARGON_SLOT = {100: 200, 300: 300, 400: 400, 500: 500, 700: 700, 900: 800}
+# fvar 命名实例铺满 100-900；非母版位置 200/600/800 由 varLib 插值。
+STYLES = [("Thin", 100), ("ExtraLight", 200), ("Light", 300), ("Regular", 400),
+          ("Medium", 500), ("SemiBold", 600), ("Bold", 700), ("ExtraBold", 800),
+          ("Heavy", 900)]
+
+# Argon 与 Xenon 同属 Monaspace：编程连字分布在 liga + ss01-ss10，calt 负责 texture healing。
+LIG_FEATURES = {"calt": 1, "liga": 1, **{f"ss{i:02d}": 1 for i in range(1, 11)}}
+LIG_SEQS = ["->", "=>", "==", "!=", "<=", ">=", "::", "...", "//", "|>",
+            "<->", "<=>", "===", "!==", "-->", "<=="]
+LAYOUT_FEATURES = "calt,liga,ccmp,locl,dlig,rlig,clig," + ",".join(
+    f"ss{i:02d}" for i in range(1, 11))
+
+# 符号一致性验收：这两个码位必须同源于 Argon（见第 5 步）。
+SYMBOL_PROBES = (0x2713, 0x2717, 0x2611, 0x2612)
+
+
+def sample_text():
+    import export_fonts
+    return export_fonts.SAMPLE_TEXT
+
+
+def resolve_master(raw):
+    """允许传绝对路径、相对 targets/cache/hei、相对仓库根的路径。"""
+    p = Path(raw)
+    if p.exists():
+        return str(p)
+    for base in (BUILD, ROOT):
+        q = base / raw
+        if q.exists():
+            return str(q)
+    return str(BUILD / raw)
+
+
+# --check：只检查目录/源文件是否就位，不加载 fontTools、不动字体。
+if "--check" in sys.argv:
+    required = {
+        "Argon VF": ASSETS / "monaspace-argon" / "MonaspaceArgon-Var.ttf",
+        "Noto Sans SC VF": ASSETS / "noto-sans-sc" / "NotoSansSC-VF.ttf",
+        "LICENSE": ROOT / "LICENSE",
+    }
+    missing = []
+    for label, path in required.items():
+        ok = path.exists()
+        print(f"{'OK  ' if ok else 'MISS'} {label:16} {path}")
+        if not ok:
+            missing.append(label)
+    master = BUILD / MASTER_VF
+    print(f"{'OK  ' if master.exists() else '--  '} {'master (optional)':16} {master}")
+    if missing:
+        raise SystemExit(f"缺少构建输入: {', '.join(missing)}")
+    print(f"cache dir: {BUILD}")
+    print(f"output:    {ROOT / 'targets' / 'mochuan-hei'}")
+    raise SystemExit(0)
+
+# --export-only [vfPath]：跳过合成，仅用已有母体重出 7 个交付物(改名字/调子集时用)。
+if "--export-only" in sys.argv:
+    import export_fonts
+    _i = sys.argv.index("--export-only")
+    _vf = resolve_master(sys.argv[_i + 1] if _i + 1 < len(sys.argv) else MASTER_VF)
+    _live = export_fonts.verify_ligatures(_vf, LIG_SEQS, LIG_FEATURES)
+    _live = tuple(k for k, v in _live.items() if v)
+    export_fonts.export(_vf, FAMILY, SLUG, extra_text=sample_text(),
+                        family_cn=FAMILY_CN, publisher=PUBLISHER, styles=STYLES,
+                        vendor="MCH", ligatures=_live,
+                        ligature_features=LIG_FEATURES,
+                        layout_features=LAYOUT_FEATURES)
+    sys.exit(0)
+
+from fontTools.ttLib import TTFont
+from fontTools.ttLib.scaleUpem import scale_upem
+from fontTools.varLib.instancer import instantiateVariableFont
+from fontTools.merge import Merger
+
+ARGON_SRC = str(ASSETS / "monaspace-argon" / "MonaspaceArgon-Var.ttf")
+NOTO_SRC = str(ASSETS / "noto-sans-sc" / "NotoSansSC-VF.ttf")
+
+
+def log(*a):
+    print(*a, flush=True)
+
+
+def fix_post_names(font):
+    """Merger 后 post 表只带母版字形名, 合并新增的字形名会退化成 glyphNNNNN;
+    按当前字形序重建 extraNames。"""
+    from fontTools.ttLib.tables._p_o_s_t import standardGlyphOrder as STD
+    order = font.getGlyphOrder()
+    post = font["post"]
+    post.formatType = 2.0
+    seen, extras = set(), []
+    for n in order:
+        if n not in STD and n not in seen:
+            seen.add(n)
+            extras.append(n)
+    post.extraNames = extras
+
+
+def set_name(font, nameid, value):
+    font["name"].setName(value, nameid, 3, 1, 0x409)
+    font["name"].setName(value, nameid, 1, 0, 0)
+
+# ---------- 第 1 步: Argon 逐档钉死三条轴并缩放到 uPM 1000; 思源黑体实例化 ----------
+t0 = time.time()
+for w in WEIGHTS:
+    out = f"Argon-{w}.ttf"
+    if not os.path.exists(out):
+        f = TTFont(ARGON_SRC)
+        # Argon VF 的 GSUB 带「按字重切换」的 FeatureVariations：若让 instancer 逐档
+        # 求解，各实例的 lookup 列表长度会不一致(轻档 198 / 重档 194)，varLib 无法
+        # 合并结构不等的 GSUB。实例化前统一移除，使六档保留同一套完整 lookup。
+        for tag in ("GSUB", "GPOS"):
+            if tag in f:
+                tab = f[tag].table
+                if getattr(tab, "FeatureVariations", None) is not None:
+                    tab.FeatureVariations = None
+        # Argon 有 wght/wdth/slnt 三轴；把 wdth/slnt 固定在默认，只留 wght 落档。
+        instantiateVariableFont(
+            f, {"wght": ARGON_SLOT[w], "wdth": 100, "slnt": 0},
+            updateFontNames=False, inplace=True)
+        assert "fvar" not in f and "gvar" not in f, "Argon 未真正实例化"
+        for tag in ("HVAR", "MVAR", "VVAR", "STAT", "DSIG"):
+            if tag in f:
+                del f[tag]
+        scale_upem(f, 1000)
+        assert f["head"].unitsPerEm == 1000
+        f.save(out)
+        log(f"[1] {out} (wght {ARGON_SLOT[w]}) {time.time()-t0:.1f}s")
+    out = f"SHS-{w}.ttf"
+    if not os.path.exists(out):
+        f = TTFont(NOTO_SRC)
+        instantiateVariableFont(f, {"wght": w}, updateFontNames=False, inplace=True)
+        assert "fvar" not in f and "gvar" not in f, "思源黑体未真正实例化"
+        f.save(out)
+        log(f"[1] {out}")
+
+# 实例化后 BASE/GDEF 仍带 VarStore, Merger 不认(无 mergeMap), 剥掉并降级表版本
+for w in WEIGHTS:
+    for path in (f"SHS-{w}.ttf", f"Argon-{w}.ttf"):
+        f = TTFont(path)
+        changed = False
+        for tag in ("BASE", "GDEF", "GSUB", "GPOS"):
+            if tag not in f:
+                continue
+            tab = f[tag].table
+            for store_attr in ("VarStore", "varStore", "ItemVariationStore", "itemVariationStore"):
+                if hasattr(tab, store_attr) and getattr(tab, store_attr) is not None \
+                        and type(getattr(tab, store_attr)).__name__ in ("VarStore", "VarStoreData"):
+                    setattr(tab, store_attr, None) if store_attr[0].islower() else delattr(tab, store_attr)
+                    changed = True
+            for fv_attr in ("featureVariations", "FeatureVariations"):
+                if getattr(tab, fv_attr, None) is not None:
+                    delattr(tab, fv_attr)
+                    changed = True
+            if tag == "BASE" and getattr(tab, "Version", 0) != 65536:
+                tab.Version = 65536
+            if tag == "GDEF" and getattr(tab, "Version", 0) >= 0x00010003:
+                tab.Version = 0x00010002 if getattr(tab, "MarkGlyphSetsDef", None) else 0x00010000
+        # 思源侧布局表不能参与合并: Merger 拼接两表时不重写链式规则的嵌套
+        # lookup 引用, 会把 Argon 的 liga/ss 链全部错位。CJK 无编程连字刚需,
+        # 直接丢弃, 合并后 GSUB/GPOS 即 Argon 原表。
+        for tag in ("GSUB", "GPOS", "GDEF"):
+            if path.startswith("SHS-") and tag in f:
+                del f[tag]
+                changed = True
+        if changed:
+            f.save(path)
+            log(f"[1.5] {path}: variable-layout stores stripped")
+
+# ---------- 第 2 步: 合并静态母版 (Argon 在前覆盖西文/符号) ----------
+def sanitize_notdef(path):
+    """Argon 的 .notdef 与母版重名会在 Merger 的 mega order 里被改名成 .notdef.1
+    而 hmtx 不跟着改, 保存时 KeyError。先把它改名成 notdefArgon。"""
+    f = TTFont(path)
+    order = list(f.getGlyphOrder())
+    if ".notdef" not in order:
+        return path
+    glyf = f["glyf"]      # 先强制解表再改名, 避免 lazy 解表复用改名后的 order
+    hmtx = f["hmtx"]
+    glyf.glyphs["notdefArgon"] = glyf.glyphs.pop(".notdef")
+    hmtx.metrics["notdefArgon"] = hmtx.metrics.pop(".notdef")
+    order[order.index(".notdef")] = "notdefArgon"
+    f.setGlyphOrder(order)
+    out = path.replace(".ttf", "-fix.ttf")
+    f.save(out)
+    return out
+
+for w in WEIGHTS:
+    out = f"Merged-{w}.ttf"
+    if not os.path.exists(out):
+        m = Merger()
+        m.options.drop_tables.extend(["vhea", "vmtx", "VORG"])
+        argon_path = sanitize_notdef(f"Argon-{w}.ttf")
+        # Argon 在前: Merger 给后来者(思源)的重名字形加 .1 后缀,
+        # 西文字形保住 Argon 的原名/原轮廓/原度量, GSUB 引用同步有效。
+        font = m.merge([argon_path, f"SHS-{w}.ttf"])
+        # hmtx 合并对重名/新增字形不可靠, 按 mega order 从两个源重建水平度量
+        from fontTools.ttLib.tables._h_m_t_x import table__h_m_t_x
+        order = font.getGlyphOrder()
+        src_metrics = [TTFont(p)["hmtx"].metrics for p in (f"SHS-{w}.ttf", argon_path)]
+        table = table__h_m_t_x("hmtx")
+        table.metrics = {}
+        for g in order:
+            adv = (0, 0)
+            for md in src_metrics:  # Argon 在后, 与覆盖规则同序
+                if g in md:
+                    adv = md[g]
+            table.metrics[g] = adv
+        table.numberOfHMetrics = max(1, len(order) - 1)
+        font["hmtx"] = table
+        # vmtx 键只覆盖思源字形, 留在包里会在 varLib 阶段捣乱, 直接不要
+        if "vmtx" in font:
+            del font["vmtx"]
+        font["OS/2"].usWeightClass = w
+        fix_post_names(font)
+        font.save(out)
+        f = TTFont(out)
+        log(f"[2] {out} glyphs={f['maxp'].numGlyphs} upm={f['head'].unitsPerEm} "
+            f"ascent={f['hhea'].ascent} descent={f['hhea'].descent} "
+            f"sTypoAsc={f['OS/2'].sTypoAscender} sTypoDesc={f['OS/2'].sTypoDescender}")
+
+# ---------- 第 2.2 步: TUI 符号宽度/字形规范化 ----------
+# 统一 1 列 advance、收敛超宽轮廓。✓ ✗ 等已由 Argon 原生提供, 这里只调度量与超宽图形,
+# 不再从别的字体借字。必须在 varLib 之前完成, 让可变字体与 HVAR 都从规范化后的母版生成。
+import normalize_glyphs
+for w in WEIGHTS:
+    normalize_glyphs.normalize_master(Path(f"Merged-{w}.ttf"), "hei", w)
+
+# ---------- 第 2.5 步: 母版裁到完整 VF 字集 ----------
+# Noto 全量 3 万多字形 × 6 母版会超过 2GB 容器内存；裁到 GB2312 一二级
+# 6763 字 + 西文/符号后，既保住现代中文覆盖，也能在限制内完成可变构建。
+import export_fonts
+_sample = sample_text()
+for w in WEIGHTS:
+    out = f"MergedFull-{w}.ttf"
+    if not os.path.exists(out):
+        export_fonts.subset_master(f"Merged-{w}.ttf", out, _sample, LAYOUT_FEATURES)
+        f = TTFont(out)
+        log(f"[2.5] {out} glyphs={f['maxp'].numGlyphs}")
+
+# ---------- 第 3 步: designspace + varLib 重建 VF ----------
+from fontTools.designspaceLib import (
+    DesignSpaceDocument, AxisDescriptor, SourceDescriptor)
+
+doc = DesignSpaceDocument()
+ax = AxisDescriptor(tag="wght", name="Weight", minimum=100, maximum=900, default=400)
+doc.axes.append(ax)
+names = {100: "Thin", 300: "Light", 400: "Regular", 500: "Medium", 700: "Bold", 900: "Heavy"}
+for w in WEIGHTS:
+    sd = SourceDescriptor(filename=f"MergedFull-{w}.ttf", name=f"{FAMILY} {names[w]}",
+                          location={"Weight": float(w)})
+    doc.sources.append(sd)
+doc.write("MochuanHei.designspace")
+log("[3] MochuanHei.designspace written")
+
+from fontTools.varLib import build
+vf, *_ = build("MochuanHei.designspace")
+log(f"[3] VF built: axes={[(a.axisTag,a.minValue,a.defaultValue,a.maxValue) for a in vf['fvar'].axes]}")
+
+# ---------- 第 4 步: 改名 + OFL 许可 ----------
+import export_fonts
+VER = "Version 1.100"
+COPY = f"Copyright {2026} {PUBLISHER}."
+export_fonts.apply_names(vf, FAMILY, VER, COPY, FAMILY_CN, PUBLISHER, styles=STYLES, vendor="MCH")
+vf.save(MASTER_VF)
+log(f"[4] {MASTER_VF} saved, family '{FAMILY}' (全流程只产出这一枚完整 VF 母体)")
+
+# ---------- 第 5 步: 验证 ----------
+chk = TTFont(MASTER_VF)
+a = chk["fvar"].axes[0]
+assert (a.axisTag, a.minValue, a.maxValue, a.defaultValue) == ("wght", 100, 900, 400)
+_variation = export_fonts.weight_variation(chk)
+log(f"[5] 字重轴实际变化: {_variation}")
+assert all(_variation.values()), f"字重轴没有真实轮廓变化: {_variation}"
+tags = {fr.FeatureTag for fr in chk["GSUB"].table.FeatureList.FeatureRecord}
+for tag in ("calt", "liga", "ss01", "ss03"):
+    assert tag in tags, f"lost {tag}"
+lig = export_fonts.verify_ligatures(MASTER_VF, LIG_SEQS, LIG_FEATURES)
+log(f"[5] features OK; ligatures {lig}")
+assert any(lig.values()), "no Monaspace ligature survived"
+_cmap = chk.getBestCmap()
+for ch in "永和九年墨川黑":
+    assert ord(ch) in _cmap, f"missing {ch}"
+for cp in SYMBOL_PROBES:
+    assert cp in _cmap, f"missing symbol U+{cp:04X}"
+log(f"[5] CJK coverage OK; family={chk['name'].getDebugName(1)}")
+
+# ---------- 第 6 步: 导出前端交付物 ----------
+# 由这枚完整 VF 派生子集，写进 targets/mochuan-hei/，共 7 个文件（含 CSS 声明）：
+#   完整版  -> mochuan-hei.{ttf,otf,woff2}
+#   前端子集 -> mochuan-hei-subset.{ttf,otf,woff2}
+import export_fonts
+_sample = sample_text()
+live = tuple(k for k, v in lig.items() if v)
+export_fonts.export(MASTER_VF, FAMILY, SLUG, extra_text=_sample,
+                    family_cn=FAMILY_CN, publisher=PUBLISHER, styles=STYLES,
+                    vendor="MCH", ligatures=live,
+                    ligature_features=LIG_FEATURES,
+                    layout_features=LAYOUT_FEATURES)

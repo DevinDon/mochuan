@@ -1,0 +1,292 @@
+#!/usr/bin/env python3
+# 宋体姊妹款管线:
+#   Monaspace Xenon 静态 OTF (CFF, uPM 2000) -> 转 TTF, 缩放到 uPM 1000
+#   Noto Serif SC VF -> 9 个静态母版 (100-900，100 复用 200 轮廓)
+#   Merger 合并 (Monaspace 在前保住 calt/ss 的字形引用, 思源在后)
+#   designspace -> varLib.build 重建 VF -> 改名/许可 -> 验证 -> 出 web 子集
+import os, sys, time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent                 # 仓库根
+ASSETS = ROOT / "assets"
+BUILD = ROOT / "targets" / "cache" / "song"
+BUILD.mkdir(parents=True, exist_ok=True)
+os.chdir(BUILD)
+
+FAMILY = "Mochuan Song"
+FAMILY_CN = "墨川宋"
+PUBLISHER = "Mochuan Project Authors"
+SLUG = "MochuanSong"
+MASTER_VF = "MochuanSong-master.ttf"
+
+WEIGHTS = [100, 200, 300, 400, 500, 600, 700, 800, 900]
+STYLE = {100: "Thin", 200: "ExtraLight", 300: "Light", 400: "Regular",
+         500: "Medium", 600: "SemiBold", 700: "Bold", 800: "ExtraBold",
+         900: "Heavy"}
+STYLES = [(STYLE[w], w) for w in WEIGHTS]
+
+MONA_DIR = ASSETS / "monaspace-xenon"
+# Monaspace 静态只有 200-800：100 复用 ExtraLight，900 复用 ExtraBold。
+MONA_MAP = {100: 200, 200: 200, 300: 300, 400: 400, 500: 500,
+            600: 600, 700: 700, 800: 800, 900: 800}
+MONA_SRC = {w: str(MONA_DIR / f"MonaspaceXenon-{STYLE[MONA_MAP[w]]}.otf")
+            for w in WEIGHTS}
+SHS_VF = str(ASSETS / "noto-serif-sc" / "NotoSerifSC-VF.ttf")
+# 思源宋体轴从 200 起；100 复用 200，端点仍落在 100-900。
+SHS_WEIGHT = {w: max(200, w) for w in WEIGHTS}
+
+# Monaspace 的编程连字分布在 liga + ss01-ss10，calt 负责 texture healing。
+LIG_FEATURES = {"calt": 1, "liga": 1, **{f"ss{i:02d}": 1 for i in range(1, 11)}}
+LIG_SEQS = ["->", "=>", "==", "!=", "<=", ">=", "::", "...", "//", "|>",
+            "<->", "<=>", "===", "!==", "-->", "<=="]
+LAYOUT_FEATURES = "calt,liga,ccmp,locl,dlig,rlig,clig," + ",".join(
+    f"ss{i:02d}" for i in range(1, 11))
+
+
+def _sample_text():
+    import export_fonts
+    return export_fonts.SAMPLE_TEXT
+
+
+def _resolve_master(raw):
+    """允许传绝对路径、相对 targets/cache/song、相对仓库根的路径。"""
+    p = Path(raw)
+    if p.exists():
+        return str(p)
+    for base in (BUILD, ROOT):
+        q = base / raw
+        if q.exists():
+            return str(q)
+    return str(BUILD / raw)
+
+
+# --check：只检查目录/源文件是否就位，不加载 fontTools、不动字体。
+if "--check" in sys.argv:
+    required = {
+        "Noto Serif SC VF": Path(SHS_VF),
+        "LICENSE": ROOT / "LICENSE",
+    }
+    for w in sorted(set(MONA_MAP.values())):
+        required[f"Monaspace {w}"] = Path(MONA_SRC[w])
+    missing = []
+    for label, path in required.items():
+        ok = path.exists()
+        print(f"{'OK  ' if ok else 'MISS'} {label:18} {path}")
+        if not ok:
+            missing.append(label)
+    master = BUILD / MASTER_VF
+    print(f"{'OK  ' if master.exists() else '--  '} {'master (optional)':18} {master}")
+    if missing:
+        raise SystemExit(f"缺少构建输入: {', '.join(missing)}")
+    print(f"cache dir: {BUILD}")
+    print(f"output:    {ROOT / 'targets' / 'mochuan-song'}")
+    raise SystemExit(0)
+
+# --export-only [vfPath]：跳过合成，仅用已有母体重出 7 个交付物。
+if "--export-only" in sys.argv:
+    import export_fonts
+    _i = sys.argv.index("--export-only")
+    _vf = _resolve_master(sys.argv[_i + 1] if _i + 1 < len(sys.argv) else MASTER_VF)
+    _live = export_fonts.verify_ligatures(_vf, LIG_SEQS, LIG_FEATURES)
+    _live = tuple(k for k, v in _live.items() if v)
+    export_fonts.export(_vf, FAMILY, SLUG, extra_text=_sample_text(),
+                        family_cn=FAMILY_CN, publisher=PUBLISHER,
+                        styles=STYLES, vendor="MCS", ligatures=_live,
+                        ligature_features=LIG_FEATURES,
+                        layout_features=LAYOUT_FEATURES)
+    sys.exit(0)
+
+from fontTools.ttLib import TTFont
+from fontTools.ttLib.scaleUpem import scale_upem
+from fontTools.varLib.instancer import instantiateVariableFont
+from fontTools.merge import Merger
+from otf2ttf.cli import otf_to_ttf
+
+
+def log(*a):
+    print(*a, flush=True)
+
+
+def fix_post_names(font):
+    """Merger 后 post 表只带母版字形名，合并新增的字形名会退化成 glyphNNNNN。"""
+    from fontTools.ttLib.tables._p_o_s_t import standardGlyphOrder as STD
+    order = font.getGlyphOrder()
+    post = font["post"]
+    post.formatType = 2.0
+    seen, extras = set(), []
+    for n in order:
+        if n not in STD and n not in seen:
+            seen.add(n)
+            extras.append(n)
+    post.extraNames = extras
+
+
+def sanitize_notdef(path):
+    """两侧都带 .notdef 时 Merger 的 mega order 会撞名；先给西文侧改名。"""
+    f = TTFont(path)
+    order = list(f.getGlyphOrder())
+    if ".notdef" not in order:
+        return path
+    glyf, hmtx = f["glyf"], f["hmtx"]
+    if "notdefMona" in glyf.glyphs:
+        return path
+    glyf.glyphs["notdefMona"] = glyf.glyphs.pop(".notdef")
+    hmtx.metrics["notdefMona"] = hmtx.metrics.pop(".notdef")
+    order[order.index(".notdef")] = "notdefMona"
+    f.setGlyphOrder(order)
+    out = path.replace(".ttf", "-fix.ttf")
+    f.save(out)
+    return out
+
+
+t0 = time.time()
+
+# ---------- 第 0 步: Monaspace OTF -> 可插值的 TTF 母版 ----------
+# 逐档单独 otf2ttf 会让各字重的节点数不一致（e f L R 5 6 8 9 等），varLib 重建
+# 时会静默跳过这些西文字形，导致它们不随字重变化。改为 7 档一起做兼容二阶化，
+# 天生不同构的少数字形以 Regular 为基准做轮廓法向合成，详见 compat_convert。
+import compat_convert
+if not all(os.path.exists(f"MonaXenon-{w}.ttf") for w in WEIGHTS):
+    compat_convert.build_weights(
+        MONA_DIR, BUILD, WEIGHTS,
+        {w: MONA_MAP[w] for w in WEIGHTS},
+        {w: s for s, w in compat_convert.STYLE_WEIGHT.items()},
+    )
+    log(f"[0] 兼容 Monaspace 母版就绪 ({time.time()-t0:.1f}s)")
+
+# ---------- 第 1 步: 思源宋体 VF 实例化静态母版 ----------
+for w in WEIGHTS:
+    out = f"SongSHS-{w}.ttf"
+    if not os.path.exists(out):
+        f = TTFont(SHS_VF)
+        # 名称稍后整表重写，这里不做命名更新，避免 STAT 缺少 800 档 AxisValue 报错。
+        # inplace=True 必须写：否则 instancer 返回副本，存下来的还是默认 200 档。
+        instantiateVariableFont(f, {"wght": SHS_WEIGHT[w]}, updateFontNames=False, inplace=True)
+        assert "fvar" not in f and "gvar" not in f, "思源宋体未真正实例化"
+        # 中文侧的布局表不参与合并(否则 Merger 会错位 Monaspace 的链式 lookup)；
+        # 竖排表对本项目无用。
+        for tag in ("BASE", "GDEF", "GSUB", "GPOS", "STAT", "vhea", "vmtx", "VORG"):
+            if tag in f:
+                del f[tag]
+        f.save(out)
+        log(f"[1] {out} ({time.time()-t0:.1f}s)")
+
+# ---------- 第 1.5 步: 统一垂直度量 ----------
+for w in WEIGHTS:
+    mp, sp = f"MonaXenon-{w}.ttf", f"SongSHS-{w}.ttf"
+    m, s = TTFont(mp), TTFont(sp)
+    m["hhea"].ascent = s["hhea"].ascent
+    m["hhea"].descent = s["hhea"].descent
+    m["hhea"].lineGap = s["hhea"].lineGap
+    for attr in ("sTypoAscender", "sTypoDescender", "sTypoLineGap",
+                 "usWinAscent", "usWinDescent"):
+        setattr(m["OS/2"], attr, getattr(s["OS/2"], attr))
+    m["OS/2"].usWeightClass = w
+    m.save(mp)
+
+# ---------- 第 2 步: 合并静态母版 (Monaspace 在前保住字形名/GSUB) ----------
+from fontTools.ttLib.tables._h_m_t_x import table__h_m_t_x
+
+for w in WEIGHTS:
+    out = f"SongMerged-{w}.ttf"
+    if not os.path.exists(out):
+        m = Merger()
+        m.options.drop_tables.extend(["vhea", "vmtx", "VORG"])
+        mona_path = sanitize_notdef(f"MonaXenon-{w}.ttf")
+        font = m.merge([mona_path, f"SongSHS-{w}.ttf"])
+
+        # hmtx 合并对重名/新增字形不可靠，按 mega order 从两个源重建；西文侧最后覆盖
+        order = font.getGlyphOrder()
+        src_metrics = [TTFont(p)["hmtx"].metrics for p in (f"SongSHS-{w}.ttf", mona_path)]
+        table = table__h_m_t_x("hmtx")
+        table.metrics = {}
+        for g in order:
+            adv = (0, 0)
+            for md in src_metrics:
+                if g in md:
+                    adv = md[g]
+            table.metrics[g] = adv
+        table.numberOfHMetrics = max(1, len(order) - 1)
+        font["hmtx"] = table
+        if "vmtx" in font:
+            del font["vmtx"]
+        font["OS/2"].usWeightClass = w
+        fix_post_names(font)
+        font.save(out)
+        f = TTFont(out)
+        log(f"[2] {out} glyphs={f['maxp'].numGlyphs} upm={f['head'].unitsPerEm} "
+            f"ascent={f['hhea'].ascent} descent={f['hhea'].descent}")
+
+# ---------- 第 2.2 步: TUI 符号宽度/字形规范化 ----------
+# 统一 1 列 advance、收敛超宽轮廓、补齐缺字。必须在 varLib 之前完成。
+import normalize_glyphs
+for w in WEIGHTS:
+    normalize_glyphs.normalize_master(Path(f"SongMerged-{w}.ttf"), "song", w)
+
+# ---------- 第 2.5 步: 母版裁到完整 VF 字集 ----------
+# 全量 3 万多字形 × 9 母版会超过 2GB 容器内存；裁到 GB2312 一二级 6763 字
+# + 西文/符号后，保住现代中文覆盖，也能在限制内完成可变构建。
+import export_fonts
+for w in WEIGHTS:
+    out = f"SongMergedFull-{w}.ttf"
+    if not os.path.exists(out):
+        export_fonts.subset_master(f"SongMerged-{w}.ttf", out, _sample_text(),
+                                   LAYOUT_FEATURES)
+        f = TTFont(out)
+        log(f"[2.5] {out} glyphs={f['maxp'].numGlyphs}")
+
+# ---------- 第 3 步: designspace + varLib 重建 VF ----------
+from fontTools.designspaceLib import DesignSpaceDocument, AxisDescriptor, SourceDescriptor
+
+doc = DesignSpaceDocument()
+doc.axes.append(AxisDescriptor(tag="wght", name="Weight",
+                               minimum=100, maximum=900, default=400))
+for w in WEIGHTS:
+    doc.sources.append(SourceDescriptor(
+        filename=f"SongMergedFull-{w}.ttf", name=f"{FAMILY} {STYLE[w]}",
+        location={"Weight": float(w)}))
+doc.write("MochuanSong.designspace")
+log("[3] MochuanSong.designspace written")
+
+from fontTools.varLib import build
+vf, *_ = build("MochuanSong.designspace")
+log(f"[3] VF built: axes={[(a.axisTag, a.minValue, a.defaultValue, a.maxValue) for a in vf['fvar'].axes]}")
+
+# ---------- 第 4 步: 改名 + OFL 许可 ----------
+import export_fonts
+VER = "Version 1.100"
+COPY = f"Copyright {2026} {PUBLISHER}."
+export_fonts.apply_names(vf, FAMILY, VER, COPY, FAMILY_CN, PUBLISHER,
+                         styles=STYLES, vendor="MCS")
+vf.save(MASTER_VF)
+log(f"[4] {MASTER_VF} saved, family '{FAMILY}'")
+
+# ---------- 第 5 步: 验证 ----------
+chk = TTFont(MASTER_VF)
+a = chk["fvar"].axes[0]
+assert (a.axisTag, a.minValue, a.maxValue, a.defaultValue) == ("wght", 100, 900, 400)
+_variation = export_fonts.weight_variation(chk)
+log(f"[5] 字重轴实际变化: {_variation}")
+assert all(_variation.values()), f"字重轴没有真实轮廓变化: {_variation}"
+tags = {fr.FeatureTag for fr in chk["GSUB"].table.FeatureList.FeatureRecord}
+for tag in ("calt", "liga", "ss01", "ss03"):
+    assert tag in tags, f"lost {tag}"
+lig = export_fonts.verify_ligatures(MASTER_VF, LIG_SEQS, LIG_FEATURES)
+log(f"[5] features OK; ligatures {lig}")
+assert any(lig.values()), "no ligature survived"
+cmap = chk.getBestCmap()
+for ch in "永和九年墨川宋":
+    assert ord(ch) in cmap, f"missing {ch}"
+log(f"[5] CJK coverage OK; family={chk['name'].getDebugName(1)}")
+
+# ---------- 第 6 步: 导出前端交付物 ----------
+# 写进 targets/mochuan-song/，共 7 个文件（含 CSS 声明）：
+#   完整版  -> mochuan-song.{ttf,otf,woff2}
+#   前端子集 -> mochuan-song-subset.{ttf,otf,woff2}
+live = tuple(k for k, v in lig.items() if v)
+export_fonts.export(MASTER_VF, FAMILY, SLUG, extra_text=_sample_text(),
+                    family_cn=FAMILY_CN, publisher=PUBLISHER,
+                    styles=STYLES, vendor="MCS", ligatures=live,
+                    ligature_features=LIG_FEATURES,
+                    layout_features=LAYOUT_FEATURES)
