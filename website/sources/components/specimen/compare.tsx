@@ -1,6 +1,7 @@
 import { FAMILIES } from "@/components/specimen/meta"
 import { SectionHead } from "@/components/specimen/section-head"
 import { usePersistentState } from "@/components/specimen/use-persistent-state"
+import { ControlBar } from "@/components/specimen/control-bar"
 
 const DEFAULT_TEXT =
   "永和九年，岁在癸丑，暮春之初，会于会稽山阴之兰亭，修禊事也。0123456789 => === != <=>"
@@ -8,12 +9,15 @@ const CODE = "const render = (text) => text => === != <=> 0123456789"
 
 interface Props {
   wght: number
+  setWght: (n: number) => void
   size: number
+  setSize: (n: number) => void
   calt: boolean
+  setCalt: (b: boolean) => void
   fallback: boolean
 }
 
-export const Compare = ({ wght, size, calt, fallback }: Props) => {
+export const Compare = ({ wght, setWght, size, setSize, calt, setCalt, fallback }: Props) => {
   const [savedText, setText] = usePersistentState<string>(
     "mochuan.compareText",
     DEFAULT_TEXT,
@@ -26,12 +30,14 @@ export const Compare = ({ wght, size, calt, fallback }: Props) => {
     <section id="compare" className="py-16 md:py-20">
       <SectionHead
         title="双体对照"
-        note={`同文异体并排，当前 ${px}px${fallback ? "，系统字体对照中" : ""}。字号跟随底部控制条。`}
+        note={`同文异体并排，当前 ${px}px${fallback ? "，系统字体对照中" : ""}。字号与字重跟随节内控制条。`}
       />
       <p className="mb-8 max-w-2xl font-hei text-sm leading-6 text-muted-foreground">
         同一段文字、同一字号、同一字重并排。墨川黑是几何感的无衬线等宽，墨川宋带宋体的横细竖粗
         与西文板衬线，连字规则也各自成套。
       </p>
+
+      <ControlBar wght={wght} setWght={setWght} size={size} setSize={setSize} calt={calt} setCalt={setCalt} />
 
       <div className="mb-10">
         <div className="mb-2 flex items-center justify-between gap-4">

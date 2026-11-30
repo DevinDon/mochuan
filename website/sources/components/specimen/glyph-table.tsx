@@ -12,7 +12,7 @@ const ROWS: { label: string; glyphs: string }[] = [
   { label: "中文", glyphs: "永和九年岁在癸丑暮春之初会于会稽山阴之兰亭修禊事也群贤毕至少长咸集" },
 ]
 
-export const GlyphTable = ({ wght }: { wght: number }) => {
+export const GlyphTable = ({ wght = 400 }: { wght?: number }) => {
   return (
     <section id="charset" className="py-16 md:py-20">
       <SectionHead title="字符集" note="前端子集的覆盖范围，逐字列在这里，随当前字重显示。" />

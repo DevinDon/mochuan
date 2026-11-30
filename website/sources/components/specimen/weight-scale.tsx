@@ -1,7 +1,7 @@
-import type { FamilyMeta } from "@/components/specimen/meta"
+import { FAMILIES, type FamilyMeta } from "@/components/specimen/meta"
 import { SectionHead } from "@/components/specimen/section-head"
 
-export const WeightScale = ({ family }: { family: FamilyMeta }) => {
+export const WeightScale = ({ family = FAMILIES.hei }: { family?: FamilyMeta }) => {
   // 完整 VF 从一开始就在后台下载；加载期间子集顶住所有档位，
   // 到位后这里的每一行自动换成真实字重。
   return (

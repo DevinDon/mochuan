@@ -1,20 +1,18 @@
-import { useEffect, useState, type CSSProperties } from "react"
+import { useEffect, useState } from "react"
 import { FAMILIES, type FamilyKey } from "@/components/specimen/meta"
 import { usePersistentState } from "@/components/specimen/use-persistent-state"
 import { Hero } from "@/components/specimen/hero"
 import { FontStatus } from "@/components/specimen/font-status"
-import { ControlBar } from "@/components/specimen/control-bar"
 import { WeightScale } from "@/components/specimen/weight-scale"
 import { LigatureGallery } from "@/components/specimen/ligature-gallery"
 import { Compare } from "@/components/specimen/compare"
-import { Playground } from "@/components/specimen/playground"
 import { MixedText } from "@/components/specimen/mixed-text"
 import { GlyphTable } from "@/components/specimen/glyph-table"
 import { Colophon } from "@/components/specimen/colophon"
 import { Reveal } from "@/components/specimen/reveal"
 
 export const SpecimenPage = () => {
-  const [familyKey, setFamilyKey] = usePersistentState<FamilyKey>("mochuan.family", "hei")
+  const [familyKey] = usePersistentState<FamilyKey>("mochuan.family", "hei")
   const [wght, setWght] = usePersistentState("mochuan.wght", FAMILIES.hei.wghtDefault)
   const [size, setSize] = usePersistentState("mochuan.size", 24)
   const [calt, setCalt] = usePersistentState("mochuan.calt", true)
@@ -32,24 +30,10 @@ export const SpecimenPage = () => {
     setSize((s) => Math.min(96, Math.max(8, s)))
   }, [setSize])
 
-  const switchFamily = (key: FamilyKey) => {
-    const next = FAMILIES[key]
-    setFamilyKey(key)
-    setWght((w) => Math.round(Math.min(next.wghtMax, Math.max(next.wghtMin, w)) / 50) * 50)
-  }
-
-  const theme = {
-    "--specimen-font": fallback
-      ? "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
-      : `"${family.family}", "${family.subsetFamily}"`,
-    "--specimen-features": calt ? family.featuresOn : family.featuresOff,
-  } as CSSProperties
-
   return (
     <div
       id="top"
-      className="min-h-screen bg-background pb-28 text-foreground sm:pb-24 lg:pb-20"
-      style={theme}
+      className="min-h-screen bg-background text-foreground"
     >
       <header className="border-b border-border">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-6 px-6 py-5 md:px-10">
@@ -74,7 +58,7 @@ export const SpecimenPage = () => {
       </header>
 
       <main>
-        <Hero family={family} wght={wght} />
+        <Hero />
 
         <div className="mx-auto max-w-7xl px-6 md:px-10">
           <FontStatus family={family} fallback={fallback} onFallback={setFallback} />
@@ -82,25 +66,30 @@ export const SpecimenPage = () => {
 
         <div className="mx-auto max-w-7xl px-6 md:px-10">
           <Reveal>
-            <WeightScale family={family} />
+            <WeightScale />
           </Reveal>
           <Reveal>
-            <LigatureGallery family={family} />
+            <LigatureGallery />
           </Reveal>
           <Reveal>
-            <Compare wght={wght} size={size} calt={calt} fallback={fallback} />
+            <Compare
+              wght={wght}
+              setWght={setWght}
+              size={size}
+              setSize={setSize}
+              calt={calt}
+              setCalt={setCalt}
+              fallback={fallback}
+            />
           </Reveal>
           <Reveal>
-            <Playground key={familyKey} family={family} wght={wght} size={size} />
+            <MixedText />
           </Reveal>
           <Reveal>
-            <MixedText family={family} wght={wght} />
+            <GlyphTable />
           </Reveal>
           <Reveal>
-            <GlyphTable wght={wght} />
-          </Reveal>
-          <Reveal>
-            <Colophon family={family} onFamily={switchFamily} />
+            <Colophon />
           </Reveal>
         </div>
       </main>
@@ -115,16 +104,6 @@ export const SpecimenPage = () => {
         </div>
       </footer>
 
-      <ControlBar
-        familyKey={familyKey}
-        onFamily={switchFamily}
-        wght={wght}
-        setWght={setWght}
-        size={size}
-        setSize={setSize}
-        calt={calt}
-        setCalt={setCalt}
-      />
     </div>
   )
 }

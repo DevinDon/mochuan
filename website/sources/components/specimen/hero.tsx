@@ -1,6 +1,6 @@
-import type { FamilyMeta } from "@/components/specimen/meta"
+import { FAMILIES, type FamilyMeta } from "@/components/specimen/meta"
 
-export const Hero = ({ family, wght }: { family: FamilyMeta; wght: number }) => {
+export const Hero = ({ family = FAMILIES.hei, wght = 400 }: { family?: FamilyMeta; wght?: number }) => {
   const strip =
     [...family.ligatures.map((l) => l.seq), "Aa Gg 0123", "你好世界", "中英混排"].join(" ") +
     " "

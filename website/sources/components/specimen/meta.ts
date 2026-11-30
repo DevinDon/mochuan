@@ -47,7 +47,6 @@ export interface FamilyMeta {
   ligatureNote: string
   weightSample: string
   mixedZh: string
-  codeSample: string
   specs: [string, string][]
   steps: [string, string][]
   deliverables: Deliverable[]
@@ -142,15 +141,6 @@ export const FAMILIES: Record<FamilyKey, FamilyMeta> = {
     weightSample: "AaGg Rr67 连字可变 思源骨架 => === !=",
     mixedZh:
       "等宽环境里最怕中英打架：中文取自思源黑体，西文与符号取自 Monaspace Argon。合并前把西文的 2000 格度量等比缩进 1000 格网格，基线、行高与升降部位置统一对齐后再拼合，于是同一行里 0123456789 与「〇一二三四五六七八九」各归其位，谁也不挤谁半格。",
-    codeSample: `const build = async (masters: number[]) => {
-  // 思源黑体 × Monaspace Argon -> 六档母版
-  const merged = await merge(mergedFont, { liga: true, ss01: 1 });
-  const vf = buildVariable(merged, { wght: [100, 300, 400, 500, 700, 900] });
-  if (vf.wght >= 100 && vf.wght <= 900) {
-    console.log("字重轴连续，无断层 <=> OK"); // == 与 != 成组连写
-  }
-  return vf !== null ? vf : null; // 连字来自 liga 与 ss01-ss10
-};`,
     specs: [
       ["字重轴", "wght 100 - 900 / 默认 400"],
       ["度量", "unitsPerEm 1000 / 等宽栅格"],
@@ -205,15 +195,6 @@ export const FAMILIES: Record<FamilyKey, FamilyMeta> = {
     weightSample: "AaGg Rr67 宋体栅格 衬线等宽 => === !=",
     mixedZh:
       "等宽环境里最怕中英打架：中文取自思源宋体，西文与符号取自 Monaspace Xenon。合并前把西文的 2000 格度量等比缩进 1000 格网格，基线、行高与升降部位置统一对齐后再拼合，于是同一行里 0123456789 与「〇一二三四五六七八九」各归其位。",
-    codeSample: `const build = async (masters: number[]) => {
-  // 思源宋体 × Monaspace Xenon -> 九档母版
-  const merged = await merge(mergedFont, { liga: true, ss01: 1 });
-  const vf = buildVariable(merged, { wght: [100, 200, 300, 400, 500, 600, 700, 800, 900] });
-  if (vf.wght >= 100 && vf.wght <= 900) {
-    console.log("字重轴连续，无断层 <=> OK"); // ==> 箭头成组连写
-  }
-  return vf !== null ? vf : null; // 连字来自 liga 与 ss01-ss10
-};`,
     specs: [
       ["字重轴", "wght 100 - 900 / 默认 400"],
       ["度量", "unitsPerEm 1000 / 等宽栅格"],

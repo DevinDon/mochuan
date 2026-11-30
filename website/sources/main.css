@@ -4,8 +4,8 @@
 
 /* 展示用可变字体在 index.html 里注册：路径相对当前文档，子路径预览也能取到。 */
 
-/* 当前展示哪一款、连字开没开，都由页面根节点的两个自定义属性决定；
-   组件里保留 font-mochuan 类即可自动跟随。 */
+/* 展示哪一款、连字开没开：根节点不再挂全局自定义属性，各节默认取
+   .font-mochuan 的缺省值，对照（compare）节自持字体与字重。 */
 .font-mochuan {
   font-family: var(--specimen-font, "Mochuan Hei", "Mochuan Hei Subset"), ui-monospace,
     SFMono-Regular, Menlo, monospace;
@@ -125,7 +125,7 @@ body {
   outline-offset: 2px;
 }
 
-/* 底部控制条里的一条细轨：黑底上仍清楚的象牙色滑块。 */
+/* 对照（compare）节控制条里的一条细轨：黑底上仍清楚的象牙色滑块。 */
 .range-ink {
   -webkit-appearance: none;
   appearance: none;

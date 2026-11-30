@@ -1,7 +1,7 @@
-import type { FamilyMeta } from "@/components/specimen/meta"
+import { FAMILIES, type FamilyMeta } from "@/components/specimen/meta"
 import { SectionHead } from "@/components/specimen/section-head"
 
-export const MixedText = ({ family, wght }: { family: FamilyMeta; wght: number }) => {
+export const MixedText = ({ family = FAMILIES.hei, wght = 400 }: { family?: FamilyMeta; wght?: number }) => {
   const ops = family.ligatures
     .slice(0, 5)
     .map((l) => l.seq)

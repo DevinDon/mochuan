@@ -1,21 +1,15 @@
 import { useState } from "react"
-import {
-  FAMILIES,
-  FAMILY_ORDER,
-  type FamilyKey,
-  type FamilyMeta,
-} from "@/components/specimen/meta"
+import { FAMILIES, type FamilyMeta } from "@/components/specimen/meta"
 import { SectionHead } from "@/components/specimen/section-head"
 import { assetUrl, releaseUrl } from "@/functions"
 
 const GROUPS = ["完整可变字体", "前端子集"] as const
 
 interface Props {
-  family: FamilyMeta
-  onFamily: (k: FamilyKey) => void
+  family?: FamilyMeta
 }
 
-export const Colophon = ({ family, onFamily }: Props) => {
+export const Colophon = ({ family = FAMILIES.hei }: Props) => {
   const [copied, setCopied] = useState(false)
 
   // 宋体的编程连字由 liga 与整组 ss01-ss10 协同完成，少开任何一个都会丢连字。
@@ -110,20 +104,6 @@ export const Colophon = ({ family, onFamily }: Props) => {
                 ))}
             </ul>
           </div>
-        ))}
-      </div>
-
-      <div className="mt-8 flex flex-wrap items-center gap-3 font-hei text-xs text-muted-foreground">
-        <span>需要另一款字体？</span>
-        {FAMILY_ORDER.filter((k) => k !== family.key).map((k) => (
-          <button
-            key={k}
-            type="button"
-            onClick={() => onFamily(k)}
-            className="border border-border px-3 py-1.5 transition-colors hover:border-foreground hover:text-foreground active:translate-y-px"
-          >
-            切换到{FAMILIES[k].cn}的 6 个文件
-          </button>
         ))}
       </div>
 

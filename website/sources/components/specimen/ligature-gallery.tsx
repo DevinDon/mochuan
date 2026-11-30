@@ -1,7 +1,7 @@
-import type { FamilyMeta } from "@/components/specimen/meta"
+import { FAMILIES, type FamilyMeta } from "@/components/specimen/meta"
 import { SectionHead } from "@/components/specimen/section-head"
 
-export const LigatureGallery = ({ family }: { family: FamilyMeta }) => {
+export const LigatureGallery = ({ family = FAMILIES.hei }: { family?: FamilyMeta }) => {
   return (
     <section className="py-16 md:py-20">
       <SectionHead
