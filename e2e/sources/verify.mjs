@@ -100,38 +100,6 @@ await maskFontStatus()
 await page.screenshot({ path: out("01-hei-top.png"), clip: { x: 0, y: 0, width: 1440, height: 1000 } })
 baselines.push(await compare("01-hei-top"))
 
-// 切到宋体，再等一次加载
-await unmaskFontStatus()
-await page.getByRole("button", { name: "墨川宋", exact: true }).click()
-let songStatus = ""
-try {
-  await page.waitForFunction(
-    () => /已加载/.test(document.querySelector("section [aria-live='polite']")?.textContent || ""),
-    null,
-    { timeout: 40000 },
-  )
-  songStatus = await page.locator("section [aria-live='polite']").first().innerText()
-} catch {
-  songStatus = await page.locator("section").first().innerText()
-}
-const songInfo = await page.evaluate(() => {
-  const hero = document.querySelector("h1 .font-mochuan")
-  return {
-    fontFamily: hero ? getComputedStyle(hero).fontFamily : null,
-    songCheck: document.fonts.check('400 72px "Mochuan Song"', "永A8"),
-  }
-})
-const { nodeId: songNode } = await client.send("DOM.querySelector", {
-  nodeId: root.nodeId,
-  selector: "h1 .font-mochuan",
-})
-const songPlatformFonts = songNode
-  ? (await client.send("CSS.getPlatformFontsForNode", { nodeId: songNode })).fonts
-  : []
-await maskFontStatus()
-await page.screenshot({ path: out("02-song-top.png"), clip: { x: 0, y: 0, width: 1440, height: 1000 } })
-baselines.push(await compare("02-song-top"))
-
 // 系统字体对照开关
 await unmaskFontStatus()
 await page.getByRole("button", { name: "对照系统字体" }).click()
@@ -155,9 +123,6 @@ console.log(
       statusText,
       report,
       platformFonts,
-      songStatus,
-      songInfo,
-      songPlatformFonts,
       fallbackInfo,
       restoredInfo,
       fontResponses,

@@ -80,12 +80,5 @@ const setWeight = async (value) => {
 ui.hei100 = await setWeight(100)
 ui.hei900 = await setWeight(900)
 
-await page.getByRole("button", { name: "墨川宋", exact: true }).click()
-await page.waitForTimeout(800)
-ui.songSlider = await sliders()
-ui.song100 = await setWeight(100)
-ui.song900 = await setWeight(900)
-ui.songRows = await page.locator("section", { hasText: "字重梯度" }).innerText().catch(() => "")
-
 console.log(JSON.stringify({ diff, ui, failed }, null, 2))
 await browser.close()

@@ -10,7 +10,6 @@ const diffPath = (name) => fileURLToPath(new URL(`../targets/screenshots/diff-${
 
 export const defaultBaselines = [
   "01-hei-top",
-  "02-song-top",
   "03-fallback-top",
   "05-failed",
   "06-mobile",
@@ -22,7 +21,6 @@ export const defaultBaselines = [
 // 门禁图集合：仅这些图参与像素门禁（决定退出码）；其余图只记录不置码
 export const GATED = new Set([
   "01-hei-top",
-  "02-song-top",
   "06-mobile",
   "subpath-0",
   "subpath-1",

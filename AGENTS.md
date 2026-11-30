@@ -63,7 +63,7 @@
 - 字体通过 website/vite.config.ts 的 `fontTargetsPlugin` 以 `/fonts/*` URL 提供，构建时拷入 `website/targets/fonts/` 且排除 `cache/`；源码中字体 URL 写 `fonts/<家族>/<文件>`，不要放进 `website/assets/`。
 - Playwright 装在 `e2e/node_modules`，该目录自带 package.json 与 pnpm-lock.yaml，用 `pnpm -C e2e install` 安装。
 - e2e 截图落在 `e2e/targets/screenshots`，被根 `.gitignore` 的 `targets/` 规则忽略，不入库。
-- 视觉基线：`node sources/compare.mjs compare` 比对入库基线（默认 8 张，可跟图名缩窄；差异占比上限 0.01）；三个出图脚本在每次截图后自动比对，把 `baselines` 结果并入输出，仅 GATED 门禁图（01-hei-top、02-song-top、06-mobile、subpath-0/1/2）失败时置退出码 1。03-fallback-top 与 05-failed 为系统字体回退态，不参与像素门禁（仅记录：仍截图并写入 JSON compare 结果，但不置退出码）。
+- 视觉基线：`node sources/compare.mjs compare` 比对入库基线（默认 7 张，可跟图名缩窄；差异占比上限 0.01）；三个出图脚本在每次截图后自动比对，把 `baselines` 结果并入输出，仅 GATED 5 项（01-hei-top、06-mobile、subpath-0/1/2）失败时置退出码 1。03-fallback-top 与 05-failed 为系统字体回退态，不参与像素门禁（仅记录：仍截图并写入 JSON compare 结果，但不置退出码）。
 - 基线只在 ubuntu 更新（CI 装 `fonts-noto-cjk`），mac/win 只 compare 不 record；更新时先 `node sources/compare.mjs record <图名...> with rehearsal` 预演清单，确认后去掉 `with rehearsal` 执行 `node sources/compare.mjs record <图名...>` 落盘到 `e2e/baselines/` 并提交。
 - website/pnpm-workspace.yaml 的 `allowBuilds` 已固定为 false；若安装后缺内建二进制，按需对具体包改为 true。
 
