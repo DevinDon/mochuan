@@ -36,6 +36,11 @@ jobs:
           python3 sources/verify_ligs.py targets/cache/hei/MochuanHei-master.ttf
           python3 sources/verify_ligs.py targets/cache/song/MochuanSong-master.ttf
 
+      - name: Resolve font version
+        run: |
+          FONT_VERSION=$(python3 -c "from fontTools.ttLib import TTFont; print(TTFont('targets/mochuan-hei/mochuan-hei.woff2')['name'].getDebugName(5))" | sed 's/^Version //')
+          echo "FONT_VERSION=$FONT_VERSION" >> "$GITHUB_ENV"
+
       - uses: pnpm/action-setup@v4
         with:
           version: 12.23.0
@@ -100,7 +105,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if gh release view latest > /dev/null 2>&1; then
+            gh release edit latest --title "版本 $FONT_VERSION"
             gh release upload latest release-assets/* --clobber
           else
-            gh release create latest release-assets/* --title 最新构建 --notes "此 Release 由 GitHub Actions 自动构建并持续更新"
+            gh release create latest release-assets/* --title "版本 $FONT_VERSION" --notes "此 Release 由 GitHub Actions 自动构建并持续更新"
           fi
