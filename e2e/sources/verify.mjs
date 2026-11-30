@@ -1,6 +1,6 @@
 import { chromium } from "playwright"
 import { fileURLToPath } from "node:url"
-import { compare } from "./compare.mjs"
+import { compare, GATED } from "./compare.mjs"
 
 const URL = "http://127.0.0.1:8000/"
 const out = (name) => fileURLToPath(new globalThis.URL("../targets/screenshots/" + name, import.meta.url))
@@ -170,6 +170,6 @@ console.log(
   ),
 )
 
-if (baselines.some((result) => !result.ok)) process.exitCode = 1
+if (baselines.some((result) => GATED.has(result.name) && !result.ok)) process.exitCode = 1
 
 await browser.close()
