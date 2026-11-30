@@ -6,6 +6,14 @@
 两款字体都把 TUI 使用的 87 个状态、几何、箭头、制表与希腊字母符号统一为
 单宽字形：黑体 advance 615、宋体 620，所有字重一致，无彩色字形表。
 
+## 预览
+
+在线体验：<https://devindon.github.io/mochuan/>
+
+| 墨川黑 | 墨川宋 |
+|---|---|
+| <img src="e2e/baselines/01-hei-top.png" width="45%"> | <img src="e2e/baselines/02-song-top.png" width="45%"> |
+
 ## 交付物
 
 `targets/` 下两族各 7 个文件，合计 14 个，是字体与 CSS 的最终产物；
