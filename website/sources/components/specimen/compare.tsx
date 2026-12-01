@@ -23,7 +23,7 @@ export const Compare = ({ wght, setWght, size, setSize, calt, setCalt, fallback 
     DEFAULT_TEXT,
   )
   const text = typeof savedText === "string" ? savedText : DEFAULT_TEXT
-  const px = Math.round(Math.min(34, Math.max(16, size * 0.6)))
+  const px = size
   const items = [FAMILIES.hei, FAMILIES.song]
 
   return (
