@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useState, type CSSProperties } from "react"
 import { FAMILIES, type FamilyKey } from "@/components/specimen/meta"
 import { usePersistentState } from "@/components/specimen/use-persistent-state"
 import { Hero } from "@/components/specimen/hero"
@@ -12,7 +12,7 @@ import { Colophon } from "@/components/specimen/colophon"
 import { Reveal } from "@/components/specimen/reveal"
 
 export const SpecimenPage = () => {
-  const [familyKey] = usePersistentState<FamilyKey>("mochuan.family", "hei")
+  const [familyKey, setFamilyKey] = usePersistentState<FamilyKey>("mochuan.family", "hei")
   const [wght, setWght] = usePersistentState("mochuan.wght", FAMILIES.hei.wghtDefault)
   const [size, setSize] = usePersistentState("mochuan.size", 24)
   const [calt, setCalt] = usePersistentState("mochuan.calt", true)
@@ -30,10 +30,24 @@ export const SpecimenPage = () => {
     setSize((s) => Math.min(96, Math.max(8, s)))
   }, [setSize])
 
+  const switchFamily = (key: FamilyKey) => {
+    const next = FAMILIES[key]
+    setFamilyKey(key)
+    setWght((w) => Math.round(Math.min(next.wghtMax, Math.max(next.wghtMin, w)) / 50) * 50)
+  }
+
+  const theme = {
+    "--specimen-font": fallback
+      ? "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
+      : `"${family.family}", "${family.subsetFamily}"`,
+    "--specimen-features": calt ? family.featuresOn : family.featuresOff,
+  } as CSSProperties
+
   return (
     <div
       id="top"
       className="min-h-screen bg-background text-foreground"
+      style={theme}
     >
       <header className="border-b border-border">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-6 px-6 py-5 md:px-10">
@@ -58,7 +72,7 @@ export const SpecimenPage = () => {
       </header>
 
       <main>
-        <Hero />
+        <Hero family={family} onFamily={switchFamily} />
 
         <div className="mx-auto max-w-7xl px-6 md:px-10">
           <FontStatus family={family} fallback={fallback} onFallback={setFallback} />
@@ -66,10 +80,10 @@ export const SpecimenPage = () => {
 
         <div className="mx-auto max-w-7xl px-6 md:px-10">
           <Reveal>
-            <WeightScale />
+            <WeightScale family={family} />
           </Reveal>
           <Reveal>
-            <LigatureGallery />
+            <LigatureGallery family={family} />
           </Reveal>
           <Reveal>
             <Compare
@@ -83,13 +97,13 @@ export const SpecimenPage = () => {
             />
           </Reveal>
           <Reveal>
-            <MixedText />
+            <MixedText family={family} />
           </Reveal>
           <Reveal>
             <GlyphTable />
           </Reveal>
           <Reveal>
-            <Colophon />
+            <Colophon family={family} />
           </Reveal>
         </div>
       </main>

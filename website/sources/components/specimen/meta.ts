@@ -12,12 +12,11 @@ export interface WeightRow {
 export interface LigatureItem {
   seq: string
   label: string
-  custom?: boolean
 }
 
 export interface Deliverable {
-  group: "完整可变字体" | "前端子集"
-  fmt: "TTF" | "OTF" | "WOFF2"
+  group: "完整可变字体" | "前端子集" | "用法示例 CSS"
+  fmt: "TTF" | "OTF" | "WOFF2" | "CSS"
   file: string
   /** 相对站点文档的下载路径，例如 fonts/mochuan-hei/mochuan-hei.otf。 */
   path: string
@@ -35,7 +34,6 @@ export interface FamilyMeta {
   dir: string
   kicker: string
   tagline: string
-  intro: string
   wghtMin: number
   wghtMax: number
   wghtDefault: number
@@ -80,6 +78,7 @@ const deliverables = (dir: string): Deliverable[] => {
     item("前端子集", "TTF", `${dir}-subset.ttf`, "3755 字 + 西文 + 符号，固定 400"),
     item("前端子集", "OTF", `${dir}-subset.otf`, "OpenType 封装，固定 400"),
     item("前端子集", "WOFF2", `${dir}-subset.woff2`, "本站完整字体加载期间兜底"),
+    item("用法示例 CSS", "CSS", `${dir}.css`, "font-face 用法示例，全集优先子集兜底"),
   ]
 }
 
@@ -116,8 +115,6 @@ export const FAMILIES: Record<FamilyKey, FamilyMeta> = {
     dir: "mochuan-hei",
     kicker: "可变字重 / 等宽 / 中英连字",
     tagline: "把思源黑体的无衬线中文字形与 Monaspace Argon 的等宽西文，缝进同一套可变轮廓。",
-    intro:
-      "中英落在同一度量网格，字重连续可调；箭头、等号与运算符由 liga 与 ss01-ss10 成组连写。",
     wghtMin: 100,
     wghtMax: 900,
     wghtDefault: 400,
@@ -142,7 +139,7 @@ export const FAMILIES: Record<FamilyKey, FamilyMeta> = {
     mixedZh:
       "等宽环境里最怕中英打架：中文取自思源黑体，西文与符号取自 Monaspace Argon。合并前把西文的 2000 格度量等比缩进 1000 格网格，基线、行高与升降部位置统一对齐后再拼合，于是同一行里 0123456789 与「〇一二三四五六七八九」各归其位，谁也不挤谁半格。",
     specs: [
-      ["字重轴", "wght 100 - 900 / 默认 400"],
+      ["字重轴", "100 - 900 / 默认 400"],
       ["度量", "unitsPerEm 1000 / 等宽栅格"],
       ["中文", "完整版 GB2312 一二级 6763 字；网页子集一级 3755 字，单档轮廓兜底所有字重"],
       ["西文", "拉丁 / 希腊 / 西里尔 / 全档 100-900"],
@@ -155,11 +152,11 @@ export const FAMILIES: Record<FamilyKey, FamilyMeta> = {
       ["静态合并", "同字重的思源与 Argon 逐一合并，Argon 覆盖全部西文与符号码位，✓ ✗ 等符号同源于 Argon，中文保留思源骨架。"],
       ["保留连字", "合并时只保留 Argon 的布局表，liga 与 ss01-ss10 的连字、calt 的字形修补原样继承。"],
       ["重建可变", "以六档合并母版编写 designspace，用 varLib 重建 100-900 连续字重轴，产出唯一一枚完整可变字体。"],
-      ["前端子集", "由这枚完整 VF 派生出网页子集并钉到 400 单档，常用中文 + 拉丁/希腊/西里尔 + 常见符号；完整 VF 下载期间由它顶住全部字重，各出 ttf / otf / woff2。"],
+      ["前端子集", "由这枚完整 VF 派生，钉到 400 单档，覆盖常用中文 + 拉丁/希腊/西里尔 + 常见符号，下载期间顶住全部字重，各出 ttf / otf / woff2。"],
     ],
     deliverables: deliverables("mochuan-hei"),
     provenance:
-      "母版来源：Source Han Sans（Adobe & Google，SIL OFL 1.1）与 Monaspace Argon（GitHub Next 及贡献者，SIL OFL 1.1，保留字体名 Monaspace）。二者许可证兼容，",
+      "母版来源：Source Han Sans（Adobe & Google，SIL OFL 1.1）与 Monaspace Argon（GitHub Next 及贡献者，SIL OFL 1.1，保留字体名 Monaspace）。二者许可证兼容。",
   },
   song: {
     key: "song",
@@ -170,8 +167,6 @@ export const FAMILIES: Record<FamilyKey, FamilyMeta> = {
     dir: "mochuan-song",
     kicker: "可变字重 / 衬线等宽 / 编程连字",
     tagline: "把思源宋体的中文骨架与 Monaspace Xenon 的衬线等宽西文，织进同一套栅格。",
-    intro:
-      "中文立在宋体的横细竖粗里，西文带板衬线的等宽骨架；箭头、等号与运算符由 liga 与 ss01-ss10 成组连写。",
     wghtMin: 100,
     wghtMax: 900,
     wghtDefault: 400,
@@ -196,9 +191,9 @@ export const FAMILIES: Record<FamilyKey, FamilyMeta> = {
     mixedZh:
       "等宽环境里最怕中英打架：中文取自思源宋体，西文与符号取自 Monaspace Xenon。合并前把西文的 2000 格度量等比缩进 1000 格网格，基线、行高与升降部位置统一对齐后再拼合，于是同一行里 0123456789 与「〇一二三四五六七八九」各归其位。",
     specs: [
-      ["字重轴", "wght 100 - 900 / 默认 400"],
+      ["字重轴", "100 - 900 / 默认 400"],
       ["度量", "unitsPerEm 1000 / 等宽栅格"],
-      ["中文", "完整版 GB2312 一二级 6763 字"],
+      ["中文", "完整版 GB2312 一二级 6763 字；网页子集一级 3755 字，单档轮廓兜底所有字重"],
       ["西文", "拉丁 / 希腊 / 西里尔 / 全档 100-900"],
       ["连字", "liga + ss01-ss10（Monaspace）"],
       ["许可证", "SIL Open Font License 1.1"],
@@ -209,7 +204,7 @@ export const FAMILIES: Record<FamilyKey, FamilyMeta> = {
       ["静态合并", "同字重的宋体与 Xenon 逐一合并，Xenon 覆盖全部西文与符号码位，中文保留宋体骨架。"],
       ["保留连字", "合并时只保留 Xenon 的布局表，liga 与 ss01-ss10 的连字、calt 的字形修补原样继承。"],
       ["重建可变", "以九档合并母版编写 designspace，用 varLib 重建 100-900 连续字重轴，产出唯一一枚完整可变字体。"],
-      ["前端子集", "由这枚完整 VF 派生出网页子集并钉到 400 单档，常用中文 + 拉丁/希腊/西里尔 + 常见符号；完整 VF 下载期间由它顶住全部字重，各出 ttf / otf / woff2。"],
+      ["前端子集", "由这枚完整 VF 派生，钉到 400 单档，覆盖常用中文 + 拉丁/希腊/西里尔 + 常见符号，下载期间顶住全部字重，各出 ttf / otf / woff2。"],
     ],
     deliverables: deliverables("mochuan-song"),
     provenance:

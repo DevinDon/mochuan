@@ -153,9 +153,3 @@ body {
   height: 1px;
   background: hsl(var(--foreground) / 0.22);
 }
-
-/* 中英混排对齐兜底 */
-.cjk-latin {
-  font-size-adjust: 0.56;
-  vertical-align: var(--cjk-latin-shift, -0.15em);
-}

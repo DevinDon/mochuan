@@ -30,7 +30,7 @@ export const Compare = ({ wght, setWght, size, setSize, calt, setCalt, fallback 
     <section id="compare" className="py-16 md:py-20">
       <SectionHead
         title="双体对照"
-        note={`同文异体并排，当前 ${px}px${fallback ? "，系统字体对照中" : ""}。字号与字重跟随节内控制条。`}
+        note={`同文异体并排，当前 ${px}px${fallback ? "，系统字体对照中" : ""}。字重、字号与连字是页面级共享的持久状态，本节只消费它们。`}
       />
       <p className="mb-8 max-w-2xl font-hei text-sm leading-6 text-muted-foreground">
         同一段文字、同一字号、同一字重并排。墨川黑是几何感的无衬线等宽，墨川宋带宋体的横细竖粗
@@ -62,7 +62,7 @@ export const Compare = ({ wght, setWght, size, setSize, calt, setCalt, fallback 
           style={{ fontFeatureSettings: "normal" }}
         />
         <p className="mt-2 font-hei text-[11px] leading-5 text-muted-foreground">
-          完整字体加载期间先由子集顶上，子集之外的生僻字暂时回退系统字体。
+          完整字体下载期间由子集 400 档顶上，子集之外的生僻字回退系统字体。
         </p>
       </div>
 
@@ -86,7 +86,7 @@ export const Compare = ({ wght, setWght, size, setSize, calt, setCalt, fallback 
                   </span>
                 </div>
                 <span className="font-mochuan text-[11px] tabular-nums text-muted-foreground">
-                  wght {w}
+                  字重 {w}
                 </span>
               </div>
 

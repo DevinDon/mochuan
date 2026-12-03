@@ -3,7 +3,7 @@ import { FAMILIES, type FamilyMeta } from "@/components/specimen/meta"
 import { SectionHead } from "@/components/specimen/section-head"
 import { assetUrl, releaseUrl } from "@/functions"
 
-const GROUPS = ["完整可变字体", "前端子集"] as const
+const GROUPS = ["完整可变字体", "前端子集", "用法示例 CSS"] as const
 
 interface Props {
   family?: FamilyMeta

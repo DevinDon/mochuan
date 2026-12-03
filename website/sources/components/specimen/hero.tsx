@@ -1,6 +1,6 @@
-import { FAMILIES, type FamilyMeta } from "@/components/specimen/meta"
+import { FAMILIES, FAMILY_ORDER, type FamilyKey, type FamilyMeta } from "@/components/specimen/meta"
 
-export const Hero = ({ family = FAMILIES.hei, wght = 400 }: { family?: FamilyMeta; wght?: number }) => {
+export const Hero = ({ family = FAMILIES.hei, wght = 400, onFamily }: { family?: FamilyMeta; wght?: number; onFamily?: (key: FamilyKey) => void }) => {
   const strip =
     [...family.ligatures.map((l) => l.seq), "Aa Gg 0123", "你好世界", "中英混排"].join(" ") +
     " "
@@ -33,6 +33,30 @@ export const Hero = ({ family = FAMILIES.hei, wght = 400 }: { family?: FamilyMet
             >
               下载字体
             </a>
+            <div
+              className="flex overflow-hidden border border-border"
+              role="group"
+              aria-label="切换字体"
+            >
+              {FAMILY_ORDER.map((k) => {
+                const active = k === family.key
+                return (
+                  <button
+                    key={k}
+                    type="button"
+                    onClick={() => onFamily?.(k)}
+                    aria-pressed={active}
+                    className={`px-3 py-1.5 font-hei text-xs transition-colors active:translate-y-px ${
+                      active
+                        ? "bg-primary font-medium text-primary-foreground"
+                        : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+                    }`}
+                  >
+                    {FAMILIES[k].cn}
+                  </button>
+                )
+              })}
+            </div>
             <a
               href="#charset"
               className="text-sm text-muted-foreground underline decoration-border underline-offset-4 transition-colors hover:text-foreground hover:decoration-foreground"
@@ -45,7 +69,7 @@ export const Hero = ({ family = FAMILIES.hei, wght = 400 }: { family?: FamilyMet
         <div className="border border-border bg-card/50 p-5">
           <div className="flex items-center justify-between font-hei text-[11px] text-muted-foreground">
             <span>单字样张</span>
-            <span className="tabular-nums">wght {wght}</span>
+            <span className="tabular-nums">字重 {wght}</span>
           </div>
           <div className="mt-5 grid h-[clamp(14rem,29vw,23rem)] place-items-center overflow-hidden border border-border/70">
             <span

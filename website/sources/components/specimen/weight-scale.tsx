@@ -8,7 +8,7 @@ export const WeightScale = ({ family = FAMILIES.hei }: { family?: FamilyMeta }) 
     <section className="py-16 md:py-20">
       <SectionHead
         title="字重梯度"
-        note={`wght ${family.wghtMin} - ${family.wghtMax}，连续可变轴。子集加载期间先由单档轮廓顶住，完整字体到位后换成每一档的真实字重。`}
+        note={`字重 ${family.wghtMin} - ${family.wghtMax}，连续可变轴；完整字体下载期间由子集 400 档顶住`}
       />
       <div className="divide-y divide-border border-b border-border">
         {family.weightRows.map((r) => (

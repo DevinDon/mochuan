@@ -17,7 +17,7 @@
 
 | 墨川字体 | 中文骨架 | 西文、数字、符号与连字 |
 |---|---|---|
-| 墨川黑 Mochuan Hei | 思源黑体 / Noto Sans SC（Adobe & Google） | Fira Code v6.2（Nikita Prokopov 及贡献者） |
+| 墨川黑 Mochuan Hei | 思源黑体 / Noto Sans SC（Adobe & Google） | Monaspace Argon（GitHub Next 及贡献者） |
 | 墨川宋 Mochuan Song | 思源宋体 / Noto Serif SC（Adobe & Google） | Monaspace Xenon（GitHub Next 及贡献者） |
 
 合并时统一到 1000 unitsPerEm 的等宽栅格，中文字形保留思源骨架，西文与符号换成对应的编程字体，再把两端字重对齐成 `wght 100-900` 的连续可变轴。完整许可证与各上游版权声明见 [`LICENSE`](../LICENSE)。
