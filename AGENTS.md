@@ -1,6 +1,7 @@
-# AGENTS.md — 墨川项目约定
+# 墨川项目约定
 
 ## 项目定位
+
 墨川（Mochuan）是中英合并等宽字体项目，字体以 SIL OFL 1.1 发布。仓库同时包含字体构建工程与 React 展示站；根 README.md 是字体工程文档。
 
 ## 目录结构
@@ -36,7 +37,7 @@
 
 | 场景 | 命令 |
 |---|---|
-| 依赖安装 | `python3 -m pip install fonttools[woff] uharfbuzz otf2ttf brotli`（未固定版本） |
+| 依赖安装 | `uv venv .venv && uv pip install -p .venv/bin/python fonttools[woff] uharfbuzz otf2ttf brotli`（未固定版本，详见「Python 包管理」） |
 | 源文件检查 | `bash sources/build.sh check` |
 | 全量构建 | `bash sources/build.sh hei` / `song` / `all`（串行，内存上限 2 GiB） |
 | 仅重导出 | `bash sources/build.sh export-hei` / `export-song`，可接可选位置母版参数 |
@@ -48,6 +49,14 @@
 - `cache/` 不进站点产物、不对外提供 HTTP 路由；字体许可证在根 `LICENSE`，经 `/fonts/LICENSE` 读取。
 - 交付版本常量 1 位于 sources/build_hei.py、sources/build_song.py、sources/export_fonts.py，改动须三处同步。
 - `assets/` 与 `sources/` 是构建输入，不可删；`targets/cache/` 可删后重建。
+
+## Python 包管理
+
+- 统一用 uv：`uv venv` 建环境、`uv pip install` 装包；不用 conda，不往系统 python3 直装（PEP 668 管控）。
+- 字体构建依赖（fonttools[woff] uharfbuzz otf2ttf brotli）装进项目根 `.venv/`（已 gitignore，不入库）。
+- PyPI 直连慢时用 `uv pip install -i <镜像>` 指定国内镜像；uv 二进制缺失时先经官方脚本安装。
+- 临时工具环境（如 matplotlib 出图的 venv）建在仓库 `scratch/`（已 gitignore，ext4；`/tmp` 是 noexec tmpfs，venv 的 C 扩展无法加载，只能放纯数据）；图像输出可写 /tmp，环境用完即删。
+- 构建脚本解释器当前仍是系统 `python3`：迁移过渡期允许临时 `python3 -m pip install` 补齐系统环境依赖；构建切到 `.venv` 解释器属后续施工项，需用户授权后执行。
 
 ## 展示站构建
 
@@ -69,5 +78,5 @@
 
 ## 边界
 
-- `targets/`（含 `website/targets/`）、`__pycache__/`、`node_modules` 已忽略；`assets/`、`sources/`、根 `LICENSE` 必须入库。
+- `targets/`（含 `website/targets/`）、`__pycache__/`、`node_modules`、`.venv/` 已忽略；`assets/`、`sources/`、根 `LICENSE` 必须入库。
 - 仓库初始化、推送与 GitHub Actions 配置须经用户明确授权后进行。
