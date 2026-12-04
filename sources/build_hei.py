@@ -132,6 +132,52 @@ def set_name(font, nameid, value):
     font["name"].setName(value, nameid, 3, 1, 0x409)
     font["name"].setName(value, nameid, 1, 0, 0)
 
+
+# ---------- 逐档并行调度 ----------
+# 第 1/1.5/2/2.5 步都是「每档产物只依赖本档输入」的独立任务，按档并行；步骤之间
+# 仍严格串行（上一步全部完成才起下一步）。脚本以 __main__ 运行，子进程必须用 fork
+# 起才能继承模块状态，worker 也才能按 __main__.<fn> 正常 pickle；worker 一律模块级
+# 函数，并在进程内重做 os.chdir 与依赖 import，不依赖父进程的调用现场。
+import concurrent.futures
+import multiprocessing
+
+
+def _workers_for(count):
+    """并行度只由机器核数决定（留一半给系统），上限 4，且不超过任务数。"""
+    return max(1, min(min(4, max(1, (os.cpu_count() or 1) // 2)), count))
+
+
+def _run_per_weight(step, func, weights):
+    """按字重并行跑同一个 worker；日志按字重顺序回收后统一打印，避免交错。
+
+    单档失败即整步失败：先撤掉未起跑的档，等在跑的档收尾，再带档位与原始异常退出。
+    """
+    workers = _workers_for(len(weights))
+    start = time.time()
+    lines = {}
+    if workers == 1:
+        for w in weights:
+            lines[w] = func(w)
+    else:
+        ctx = multiprocessing.get_context("fork")
+        pool = concurrent.futures.ProcessPoolExecutor(
+            max_workers=workers, mp_context=ctx)
+        futures = {w: pool.submit(func, w) for w in weights}
+        failure = None
+        for w in weights:
+            try:
+                lines[w] = futures[w].result()
+            except BaseException as exc:      # 档位信息要原样带出，不能吞掉
+                failure = (w, exc)
+                break
+        pool.shutdown(wait=True, cancel_futures=True)
+        if failure is not None:
+            raise SystemExit(f"[{step}] {failure[0]} 档失败: {failure[1]!r}") from failure[1]
+    for w in weights:
+        for line in lines[w]:
+            log(line)
+    log(f"[{step}] 步骤并行 {workers} workers {time.time()-start:.1f}s")
+
 # ---------- 第 1 步: Argon 逐档钉死三条轴并缩放到 uPM 1000; 思源黑体实例化 ----------
 # 缓存判据统一走 sources/cache_fingerprint.py：产物旁挂 {out}.stamp，记上游资产与
 # 生成本文件的指纹；改源码、换 assets 或调参数都会让指纹失效，自动重建。
@@ -142,7 +188,15 @@ SELF = str(Path(__file__).resolve())
 EXPORT_SRC = str(HERE / "export_fonts.py")
 NORMALIZE_SRC = str(HERE / "normalize_glyphs.py")
 CHEVRON_SRC = str(HERE / "ligature_chevron.py")
-for w in WEIGHTS:
+def _instantiate_weight(w):
+    """第 1 步 worker：Argon 钉死三轴并缩放 + 思源黑体实例化（逐档独立）。"""
+    os.chdir(BUILD)
+    from fontTools.ttLib import TTFont
+    from fontTools.ttLib.scaleUpem import scale_upem
+    from fontTools.varLib.instancer import instantiateVariableFont
+    import cache_fingerprint
+
+    lines = []
     out = f"Argon-{w}.ttf"
     step = time.time()
     if not cache_fingerprint.is_fresh(out, [ARGON_SRC], [SELF], ""):
@@ -167,9 +221,9 @@ for w in WEIGHTS:
         assert f["head"].unitsPerEm == 1000
         f.save(out)
         cache_fingerprint.write_stamp(out, [ARGON_SRC], [SELF], "")
-        log(f"[1] {out} (wght {ARGON_SLOT[w]}) {time.time()-step:.1f}s")
+        lines.append(f"[1] {out} (wght {ARGON_SLOT[w]}) {time.time()-step:.1f}s")
     else:
-        log(f"[1] {out} skip")
+        lines.append(f"[1] {out} skip")
     out = f"SHS-{w}.ttf"
     step = time.time()
     if not cache_fingerprint.is_fresh(out, [NOTO_SRC], [SELF], ""):
@@ -178,13 +232,21 @@ for w in WEIGHTS:
         assert "fvar" not in f and "gvar" not in f, "思源黑体未真正实例化"
         f.save(out)
         cache_fingerprint.write_stamp(out, [NOTO_SRC], [SELF], "")
-        log(f"[1] {out} {time.time()-step:.1f}s")
+        lines.append(f"[1] {out} {time.time()-step:.1f}s")
     else:
-        log(f"[1] {out} skip")
+        lines.append(f"[1] {out} skip")
+    return lines
+
+
+_run_per_weight("1", _instantiate_weight, WEIGHTS)
 
 # 实例化后 BASE/GDEF 仍带 VarStore, Merger 不认(无 mergeMap), 剥掉并降级表版本
-_step = time.time()
-for w in WEIGHTS:
+def _strip_layout_stores(w):
+    """第 1.5 步 worker：剥掉两档输入里残留的变体存储并降级表版本（逐档独立）。"""
+    os.chdir(BUILD)
+    from fontTools.ttLib import TTFont
+
+    lines = []
     for path in (f"SHS-{w}.ttf", f"Argon-{w}.ttf"):
         f = TTFont(path)
         changed = False
@@ -214,8 +276,11 @@ for w in WEIGHTS:
                 changed = True
         if changed:
             f.save(path)
-            log(f"[1.5] {path}: variable-layout stores stripped")
-log(f"[1.5] variable-layout stores stripped {time.time()-_step:.1f}s")
+            lines.append(f"[1.5] {path}: variable-layout stores stripped")
+    return lines
+
+
+_run_per_weight("1.5", _strip_layout_stores, WEIGHTS)
 
 # ---------- 第 2 步: 合并静态母版 (Argon 在前覆盖西文/符号) ----------
 def sanitize_notdef(path):
@@ -235,7 +300,17 @@ def sanitize_notdef(path):
     f.save(out)
     return out
 
-for w in WEIGHTS:
+def _merge_weight(w):
+    """第 2 步 worker：合并静态母版并就地跑规范化/连字重画（逐档独立）。"""
+    os.chdir(BUILD)
+    from fontTools.merge import Merger
+    from fontTools.ttLib import TTFont
+    from fontTools.ttLib.tables._h_m_t_x import table__h_m_t_x
+    import cache_fingerprint
+    import ligature_chevron
+    import normalize_glyphs
+
+    lines = []
     out = f"Merged-{w}.ttf"
     # 先做 notdef 改名（幂等），-fix 才是本步的真实输入，改前改名才好在守卫前取指纹
     argon_path = sanitize_notdef(f"Argon-{w}.ttf")
@@ -280,12 +355,16 @@ for w in WEIGHTS:
         font.save(out)
         cache_fingerprint.write_stamp(out, merged_inputs, merged_sources, "")
         chk = TTFont(out)
-        log(f"[2] {out} glyphs={chk['maxp'].numGlyphs} upm={chk['head'].unitsPerEm} "
-            f"ascent={chk['hhea'].ascent} descent={chk['hhea'].descent} "
-            f"sTypoAsc={chk['OS/2'].sTypoAscender} sTypoDesc={chk['OS/2'].sTypoDescender} "
-            f"{time.time()-step:.1f}s")
+        lines.append(f"[2] {out} glyphs={chk['maxp'].numGlyphs} upm={chk['head'].unitsPerEm} "
+                     f"ascent={chk['hhea'].ascent} descent={chk['hhea'].descent} "
+                     f"sTypoAsc={chk['OS/2'].sTypoAscender} sTypoDesc={chk['OS/2'].sTypoDescender} "
+                     f"{time.time()-step:.1f}s")
     else:
-        log(f"[2] {out} skip")
+        lines.append(f"[2] {out} skip")
+    return lines
+
+
+_run_per_weight("2", _merge_weight, WEIGHTS)
 
 # ---------- 第 2.5 步: 母版裁到完整 VF 字集 ----------
 # Noto 全量 3 万多字形 × 6 母版会超过 2GB 容器内存；裁到 GB2312 一二级
@@ -294,16 +373,29 @@ import export_fonts
 _sample = sample_text()
 # 裁字集的行为由 export_fonts.py 与这两个参数共同决定，都进指纹
 _salt_full = f"{_sample}\n{LAYOUT_FEATURES}"
-for w in WEIGHTS:
+
+
+def _subset_weight(w):
+    """第 2.5 步 worker：母版裁到完整 VF 字集（逐档独立）。"""
+    os.chdir(BUILD)
+    from fontTools.ttLib import TTFont
+    import cache_fingerprint
+    import export_fonts
+
+    lines = []
     out = f"MergedFull-{w}.ttf"
     step = time.time()
     if not cache_fingerprint.is_fresh(out, [f"Merged-{w}.ttf"], [SELF, EXPORT_SRC], _salt_full):
         export_fonts.subset_master(f"Merged-{w}.ttf", out, _sample, LAYOUT_FEATURES)
         cache_fingerprint.write_stamp(out, [f"Merged-{w}.ttf"], [SELF, EXPORT_SRC], _salt_full)
         chk = TTFont(out)
-        log(f"[2.5] {out} glyphs={chk['maxp'].numGlyphs} {time.time()-step:.1f}s")
+        lines.append(f"[2.5] {out} glyphs={chk['maxp'].numGlyphs} {time.time()-step:.1f}s")
     else:
-        log(f"[2.5] {out} skip")
+        lines.append(f"[2.5] {out} skip")
+    return lines
+
+
+_run_per_weight("2.5", _subset_weight, WEIGHTS)
 
 # ---------- 第 3 步: designspace + varLib 重建 VF ----------
 from fontTools.designspaceLib import (

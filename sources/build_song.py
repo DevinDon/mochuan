@@ -143,10 +143,57 @@ def sanitize_notdef(path):
     return out
 
 
+# ---------- 逐档并行调度 ----------
+# 第 1/1.5/2/2.5 步都是「每档产物只依赖本档输入」的独立任务，按档并行；步骤之间
+# 仍严格串行（上一步全部完成才起下一步）。脚本以 __main__ 运行，子进程必须用 fork
+# 起才能继承模块状态，worker 也才能按 __main__.<fn> 正常 pickle；worker 一律模块级
+# 函数，并在进程内重做 os.chdir 与依赖 import，不依赖父进程的调用现场。
+import concurrent.futures
+import multiprocessing
+
+
+def _workers_for(count):
+    """并行度只由机器核数决定（留一半给系统），上限 4，且不超过任务数。"""
+    return max(1, min(min(4, max(1, (os.cpu_count() or 1) // 2)), count))
+
+
+def _run_per_weight(step, func, weights):
+    """按字重并行跑同一个 worker；日志按字重顺序回收后统一打印，避免交错。
+
+    单档失败即整步失败：先撤掉未起跑的档，等在跑的档收尾，再带档位与原始异常退出。
+    """
+    workers = _workers_for(len(weights))
+    start = time.time()
+    lines = {}
+    if workers == 1:
+        for w in weights:
+            lines[w] = func(w)
+    else:
+        ctx = multiprocessing.get_context("fork")
+        pool = concurrent.futures.ProcessPoolExecutor(
+            max_workers=workers, mp_context=ctx)
+        futures = {w: pool.submit(func, w) for w in weights}
+        failure = None
+        for w in weights:
+            try:
+                lines[w] = futures[w].result()
+            except BaseException as exc:      # 档位信息要原样带出，不能吞掉
+                failure = (w, exc)
+                break
+        pool.shutdown(wait=True, cancel_futures=True)
+        if failure is not None:
+            raise SystemExit(f"[{step}] {failure[0]} 档失败: {failure[1]!r}") from failure[1]
+    for w in weights:
+        for line in lines[w]:
+            log(line)
+    log(f"[{step}] 步骤并行 {workers} workers {time.time()-start:.1f}s")
+
+
 # ---------- 第 0 步: Monaspace OTF -> 可插值的 TTF 母版 ----------
 # 逐档单独 otf2ttf 会让各字重的节点数不一致（e f L R 5 6 8 9 等），varLib 重建
 # 时会静默跳过这些西文字形，导致它们不随字重变化。改为 7 档一起做兼容二阶化，
 # 天生不同构的少数字形以 Regular 为基准做轮廓法向合成，详见 compat_convert。
+# 这一步是 7 档联合的 cu2qu（各档点数必须逐档一致），整段只能单进程，不参与逐档并行。
 # 缓存判据统一走 sources/cache_fingerprint.py：产物旁挂 {out}.stamp，记上游资产与
 # 生成源码的指纹；改源码、换 assets 或调参数都会让指纹失效，自动重建。
 import cache_fingerprint
@@ -176,7 +223,14 @@ else:
     log("[0] MonaXenon skip")
 
 # ---------- 第 1 步: 思源宋体 VF 实例化静态母版 ----------
-for w in WEIGHTS:
+def _instantiate_weight(w):
+    """第 1 步 worker：思源宋体 VF 实例化到本档静态母版（逐档独立）。"""
+    os.chdir(BUILD)
+    from fontTools.ttLib import TTFont
+    from fontTools.varLib.instancer import instantiateVariableFont
+    import cache_fingerprint
+
+    lines = []
     out = f"SongSHS-{w}.ttf"
     step = time.time()
     if not cache_fingerprint.is_fresh(out, [SHS_VF], [SELF], ""):
@@ -192,13 +246,20 @@ for w in WEIGHTS:
                 del f[tag]
         f.save(out)
         cache_fingerprint.write_stamp(out, [SHS_VF], [SELF], "")
-        log(f"[1] {out} {time.time()-step:.1f}s")
+        lines.append(f"[1] {out} {time.time()-step:.1f}s")
     else:
-        log(f"[1] {out} skip")
+        lines.append(f"[1] {out} skip")
+    return lines
+
+
+_run_per_weight("1", _instantiate_weight, WEIGHTS)
 
 # ---------- 第 1.5 步: 统一垂直度量 ----------
-_step = time.time()
-for w in WEIGHTS:
+def _align_vertical_metrics(w):
+    """第 1.5 步 worker：把西文侧的垂直度量对齐到同档思源宋体（逐档独立）。"""
+    os.chdir(BUILD)
+    from fontTools.ttLib import TTFont
+
     mp, sp = f"MonaXenon-{w}.ttf", f"SongSHS-{w}.ttf"
     m, s = TTFont(mp), TTFont(sp)
     m["hhea"].ascent = s["hhea"].ascent
@@ -209,12 +270,25 @@ for w in WEIGHTS:
         setattr(m["OS/2"], attr, getattr(s["OS/2"], attr))
     m["OS/2"].usWeightClass = w
     m.save(mp)
-log(f"[1.5] 垂直度量对齐 {time.time()-_step:.1f}s")
+    return []
+
+
+_run_per_weight("1.5", _align_vertical_metrics, WEIGHTS)
 
 # ---------- 第 2 步: 合并静态母版 (Monaspace 在前保住字形名/GSUB) ----------
 from fontTools.ttLib.tables._h_m_t_x import table__h_m_t_x
 
-for w in WEIGHTS:
+def _merge_weight(w):
+    """第 2 步 worker：合并静态母版并就地跑规范化/连字重画（逐档独立）。"""
+    os.chdir(BUILD)
+    from fontTools.merge import Merger
+    from fontTools.ttLib import TTFont
+    from fontTools.ttLib.tables._h_m_t_x import table__h_m_t_x
+    import cache_fingerprint
+    import ligature_chevron
+    import normalize_glyphs
+
+    lines = []
     out = f"SongMerged-{w}.ttf"
     # 先做 notdef 改名（幂等），-fix 才是本步的真实输入，改前改名才好在守卫前取指纹
     mona_path = sanitize_notdef(f"MonaXenon-{w}.ttf")
@@ -254,11 +328,15 @@ for w in WEIGHTS:
         font.save(out)
         cache_fingerprint.write_stamp(out, merged_inputs, merged_sources, "")
         chk = TTFont(out)
-        log(f"[2] {out} glyphs={chk['maxp'].numGlyphs} upm={chk['head'].unitsPerEm} "
-            f"ascent={chk['hhea'].ascent} descent={chk['hhea'].descent} "
-            f"{time.time()-step:.1f}s")
+        lines.append(f"[2] {out} glyphs={chk['maxp'].numGlyphs} upm={chk['head'].unitsPerEm} "
+                     f"ascent={chk['hhea'].ascent} descent={chk['hhea'].descent} "
+                     f"{time.time()-step:.1f}s")
     else:
-        log(f"[2] {out} skip")
+        lines.append(f"[2] {out} skip")
+    return lines
+
+
+_run_per_weight("2", _merge_weight, WEIGHTS)
 
 # ---------- 第 2.5 步: 母版裁到完整 VF 字集 ----------
 # 全量 3 万多字形 × 9 母版会超过 2GB 容器内存；裁到 GB2312 一二级 6763 字
@@ -266,7 +344,16 @@ for w in WEIGHTS:
 import export_fonts
 # 裁字集的行为由 export_fonts.py 与这两个参数共同决定，都进指纹
 _salt_full = f"{_sample_text()}\n{LAYOUT_FEATURES}"
-for w in WEIGHTS:
+
+
+def _subset_weight(w):
+    """第 2.5 步 worker：母版裁到完整 VF 字集（逐档独立）。"""
+    os.chdir(BUILD)
+    from fontTools.ttLib import TTFont
+    import cache_fingerprint
+    import export_fonts
+
+    lines = []
     out = f"SongMergedFull-{w}.ttf"
     step = time.time()
     if not cache_fingerprint.is_fresh(out, [f"SongMerged-{w}.ttf"], [SELF, EXPORT_SRC], _salt_full):
@@ -274,9 +361,13 @@ for w in WEIGHTS:
                                    LAYOUT_FEATURES)
         cache_fingerprint.write_stamp(out, [f"SongMerged-{w}.ttf"], [SELF, EXPORT_SRC], _salt_full)
         chk = TTFont(out)
-        log(f"[2.5] {out} glyphs={chk['maxp'].numGlyphs} {time.time()-step:.1f}s")
+        lines.append(f"[2.5] {out} glyphs={chk['maxp'].numGlyphs} {time.time()-step:.1f}s")
     else:
-        log(f"[2.5] {out} skip")
+        lines.append(f"[2.5] {out} skip")
+    return lines
+
+
+_run_per_weight("2.5", _subset_weight, WEIGHTS)
 
 # ---------- 第 3 步: designspace + varLib 重建 VF ----------
 from fontTools.designspaceLib import DesignSpaceDocument, AxisDescriptor, SourceDescriptor
