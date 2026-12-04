@@ -25,9 +25,9 @@
 
 在线体验：<https://devindon.github.io/mochuan/>
 
-| 墨川黑 | 移动端 |
+| 墨川黑 | 墨川宋 |
 |---|---|
-| <img src="e2e/baselines/01-hei-top.png" alt="墨川黑"> | <img src="e2e/baselines/06-mobile.png" alt="移动端"> |
+| <img src="documents/images/showcase-hei.png" alt="墨川黑"> | <img src="documents/images/showcase-song.png" alt="墨川宋"> |
 
 ## 交付物
 
