@@ -9,7 +9,7 @@
 #   sources/build.sh refine-hei         端点细化后重建黑体母版并导出
 #   sources/build.sh refine-song        端点细化后重建宋体母版并导出
 #   sources/build.sh verify             验收字重轴、覆盖、连字与交付文件
-#   sources/build.sh all                依次构建黑体、宋体（注意内存，勿并行）
+#   sources/build.sh all                并行构建黑体、宋体（墙钟取较慢一族）
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -54,9 +54,35 @@ case "$cmd" in
     _report verify
     ;;
   all)
-    python3 sources/build_hei.py
-    python3 sources/build_song.py
+    # 两族写路径全部落在各自 chdir 后的族缓存目录内，无文件级共享写点，可并行。
+    # 日志分族落盘再按 hei→song 顺序拼接，避免两进程 stdout 交错、且每行带家族归属。
+    log_dir=$(mktemp -d "${TMPDIR:-/tmp}/mochuan-all.XXXXXX")
+    trap 'rm -rf "$log_dir"' EXIT
+
+    python3 sources/build_hei.py >"$log_dir/hei.log" 2>&1 &
+    hei_pid=$!
+    python3 sources/build_song.py >"$log_dir/song.log" 2>&1 &
+    song_pid=$!
+
+    hei_rc=0
+    wait "$hei_pid" || hei_rc=$?
+    song_rc=0
+    wait "$song_pid" || song_rc=$?
+
+    # 无论成败都输出两族已产生的全部日志。
+    sed 's/^/[hei] /' "$log_dir/hei.log"
+    sed 's/^/[song] /' "$log_dir/song.log"
+
+    # 墙钟：并行后不等于两族耗时之和。
     _report all
+
+    if [ "$hei_rc" -ne 0 ] || [ "$song_rc" -ne 0 ]; then
+      failed=""
+      [ "$hei_rc" -eq 0 ] || failed="hei(退出码 $hei_rc)"
+      [ "$song_rc" -eq 0 ] || failed="${failed:+${failed}、}song(退出码 $song_rc)"
+      printf '[build] all 失败：%s\n' "$failed" >&2
+      exit 1
+    fi
     ;;
   help|--help|-h)
     sed -n '4,12p' "$0" | sed 's/^# \{0,1\}//'
