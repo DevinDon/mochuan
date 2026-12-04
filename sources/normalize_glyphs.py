@@ -8,9 +8,10 @@ from one or both families.  This pass runs on the merged static masters,
 before the designspace/varLib build, so advances stay constant at every weight
 and the generated HVAR has no width deltas for these glyphs.
 
-It is intentionally idempotent: a private name record marks a normalized
-master, and each master is written to a temporary file and atomically replaced
-only after the whole file succeeded.
+幂等由外层接管：构建管线用旁挂指纹戳（sources/cache_fingerprint.py）判断
+要不要重跑本步，模块自身不再读字体内的 marker。对外两个入口：
+normalize_font(font, family, weight) 就地改写已加载的 TTFont、不负责保存，
+normalize_master(path, family, weight) 是 load → normalize_font → 原子替换的薄包装。
 """
 from __future__ import annotations
 
@@ -143,17 +144,6 @@ TARGET_CODEPOINTS = (
 
 def log(*args):
     print(*args, flush=True)
-
-
-def _marker_present(font):
-    for rec in font["name"].names:
-        if rec.nameID == MARKER_ID:
-            try:
-                if rec.toUnicode() == MARKER:
-                    return True
-            except Exception:
-                pass
-    return False
 
 
 def _mark_master(font):
@@ -421,13 +411,11 @@ def _resolve_center(font, center):
     return ((bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2)
 
 
-def normalize_master(path, family, weight, force=False):
-    font = TTFont(str(path))
-    if not force and _marker_present(font):
-        log(f"[norm] {path.name}: already normalized, skip")
-        font.close()
-        return False
+def normalize_font(font, family, weight):
+    """就地规范化已加载的母版，返回改动清单；不负责保存。
 
+    幂等交给外层的指纹戳（见模块说明），这里每次都从头算，不再看字体内的 marker。
+    """
     if family == "hei":
         cell = HEI_CELL
         specs = HEI_SPECS
@@ -509,11 +497,22 @@ def normalize_master(path, family, weight, force=False):
     font["maxp"].numGlyphs = len(font.getGlyphOrder())
     _mark_master(font)
 
+    log(f"[norm] {family} {weight}: {len(changed)} glyphs -> {', '.join(changed)}")
+    return changed
+
+
+def normalize_master(path, family, weight, force=False):
+    """薄包装：load → normalize_font → 写临时文件后原子替换。
+
+    force 只为兼容既有命令行与旧调用方保留，内层的 marker 幂等守卫已删除。
+    """
+    path = Path(path)
+    font = TTFont(str(path))
+    normalize_font(font, family, weight)
     tmp = path.with_suffix(path.suffix + ".norm")
     font.save(str(tmp))
     font.close()
     os.replace(tmp, path)
-    log(f"[norm] {path.name}: {len(changed)} glyphs -> {', '.join(changed)}")
     return True
 
 

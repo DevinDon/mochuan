@@ -20,6 +20,7 @@
 import os
 import subprocess
 import tempfile
+import time
 from datetime import date
 
 from fontTools.ttLib import TTFont
@@ -334,9 +335,16 @@ def export(vf_path, family, slug, outdir=None, extra_text="",
     log(f"[export] 字重轴实际变化: {variation}")
     if not all(variation.values()):
         raise SystemExit(f"字重轴没有真实轮廓变化，拒绝导出: {variation}")
+    # 四类产物分开计时，woff2 压缩历来是导出步最大头
+    _step = time.time()
     font.save(vf_ttf)
+    log(f"[6] {os.path.basename(vf_ttf)} {time.time()-_step:.1f}s")
+    _step = time.time()
     font.save(vf_otf)            # OpenType（同轮廓，.otf 封装）
+    log(f"[6] {os.path.basename(vf_otf)} {time.time()-_step:.1f}s")
+    _step = time.time()
     _save_woff2(vf_ttf, vf_woff2)
+    log(f"[6] {os.path.basename(vf_woff2)} {time.time()-_step:.1f}s")
     log(f"[export] VF  -> {vf_ttf} / {vf_otf} / {vf_woff2}")
 
     # ---------- 2) 前端子集（固定 400 单档） ----------
@@ -344,6 +352,8 @@ def export(vf_path, family, slug, outdir=None, extra_text="",
     web_otf = os.path.join(outdir, f"{base}-subset.otf")
     web_woff2 = os.path.join(outdir, f"{base}-subset.woff2")
 
+    # subset 一类 = pyftsubset 裁字集 + 钉 400 单档 + 名称表重写，产出 <base>-subset.ttf
+    _step = time.time()
     cps = subset_unicodes(extra_text)
     fd, unifile = tempfile.mkstemp(suffix=".txt")
     fd2, subvar_ttf = tempfile.mkstemp(suffix=".ttf")
@@ -371,8 +381,13 @@ def export(vf_path, family, slug, outdir=None, extra_text="",
     apply_names(wf, family, version, copyright_text, family_cn, publisher,
                 styles=styles, vendor=vendor)
     wf.save(web_ttf)
+    log(f"[6] {os.path.basename(web_ttf)} {time.time()-_step:.1f}s")
+    _step = time.time()
     wf.save(web_otf)
+    log(f"[6] {os.path.basename(web_otf)} {time.time()-_step:.1f}s")
+    _step = time.time()
     _save_woff2(web_ttf, web_woff2)
+    log(f"[6] {os.path.basename(web_woff2)} {time.time()-_step:.1f}s")
 
     # ---------- 3) CSS 声明：全集优先，子集兜底 ----------
     feats = ligature_features or {"calt": 1, "liga": 1}

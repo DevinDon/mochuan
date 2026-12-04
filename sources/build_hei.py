@@ -37,7 +37,8 @@ STYLES = [("Thin", 100), ("ExtraLight", 200), ("Light", 300), ("Regular", 400),
 # Argon 与 Xenon 同属 Monaspace：编程连字分布在 liga + ss01-ss10，calt 负责 texture healing。
 LIG_FEATURES = {"calt": 1, "liga": 1, **{f"ss{i:02d}": 1 for i in range(1, 11)}}
 LIG_SEQS = ["->", "=>", "==", "!=", "<=", ">=", "::", "...", "//", "|>",
-            "<->", "<=>", "===", "!==", "-->", "<=="]
+            "<->", "<=>", "===", "!==", "-->", "<==",
+            "+>", "<+", "<+>"]
 LAYOUT_FEATURES = "calt,liga,ccmp,locl,dlig,rlig,clig," + ",".join(
     f"ss{i:02d}" for i in range(1, 11))
 
@@ -130,10 +131,19 @@ def set_name(font, nameid, value):
     font["name"].setName(value, nameid, 1, 0, 0)
 
 # ---------- 第 1 步: Argon 逐档钉死三条轴并缩放到 uPM 1000; 思源黑体实例化 ----------
-t0 = time.time()
+# 缓存判据统一走 sources/cache_fingerprint.py：产物旁挂 {out}.stamp，记上游资产与
+# 生成本文件的指纹；改源码、换 assets 或调参数都会让指纹失效，自动重建。
+import cache_fingerprint
+import ligature_chevron
+import normalize_glyphs
+SELF = str(Path(__file__).resolve())
+EXPORT_SRC = str(HERE / "export_fonts.py")
+NORMALIZE_SRC = str(HERE / "normalize_glyphs.py")
+CHEVRON_SRC = str(HERE / "ligature_chevron.py")
 for w in WEIGHTS:
     out = f"Argon-{w}.ttf"
-    if not os.path.exists(out):
+    step = time.time()
+    if not cache_fingerprint.is_fresh(out, [ARGON_SRC], [SELF], ""):
         f = TTFont(ARGON_SRC)
         # Argon VF 的 GSUB 带「按字重切换」的 FeatureVariations：若让 instancer 逐档
         # 求解，各实例的 lookup 列表长度会不一致(轻档 198 / 重档 194)，varLib 无法
@@ -154,16 +164,24 @@ for w in WEIGHTS:
         scale_upem(f, 1000)
         assert f["head"].unitsPerEm == 1000
         f.save(out)
-        log(f"[1] {out} (wght {ARGON_SLOT[w]}) {time.time()-t0:.1f}s")
+        cache_fingerprint.write_stamp(out, [ARGON_SRC], [SELF], "")
+        log(f"[1] {out} (wght {ARGON_SLOT[w]}) {time.time()-step:.1f}s")
+    else:
+        log(f"[1] {out} skip")
     out = f"SHS-{w}.ttf"
-    if not os.path.exists(out):
+    step = time.time()
+    if not cache_fingerprint.is_fresh(out, [NOTO_SRC], [SELF], ""):
         f = TTFont(NOTO_SRC)
         instantiateVariableFont(f, {"wght": w}, updateFontNames=False, inplace=True)
         assert "fvar" not in f and "gvar" not in f, "思源黑体未真正实例化"
         f.save(out)
-        log(f"[1] {out}")
+        cache_fingerprint.write_stamp(out, [NOTO_SRC], [SELF], "")
+        log(f"[1] {out} {time.time()-step:.1f}s")
+    else:
+        log(f"[1] {out} skip")
 
 # 实例化后 BASE/GDEF 仍带 VarStore, Merger 不认(无 mergeMap), 剥掉并降级表版本
+_step = time.time()
 for w in WEIGHTS:
     for path in (f"SHS-{w}.ttf", f"Argon-{w}.ttf"):
         f = TTFont(path)
@@ -195,6 +213,7 @@ for w in WEIGHTS:
         if changed:
             f.save(path)
             log(f"[1.5] {path}: variable-layout stores stripped")
+log(f"[1.5] variable-layout stores stripped {time.time()-_step:.1f}s")
 
 # ---------- 第 2 步: 合并静态母版 (Argon 在前覆盖西文/符号) ----------
 def sanitize_notdef(path):
@@ -216,10 +235,15 @@ def sanitize_notdef(path):
 
 for w in WEIGHTS:
     out = f"Merged-{w}.ttf"
-    if not os.path.exists(out):
+    # 先做 notdef 改名（幂等），-fix 才是本步的真实输入，改前改名才好在守卫前取指纹
+    argon_path = sanitize_notdef(f"Argon-{w}.ttf")
+    merged_inputs = [argon_path, f"SHS-{w}.ttf"]
+    # 2.2 规范化与 2.3 连字重画在本步的合并结果上就地跑，两模块源码一并进指纹
+    merged_sources = [SELF, NORMALIZE_SRC, CHEVRON_SRC]
+    step = time.time()
+    if not cache_fingerprint.is_fresh(out, merged_inputs, merged_sources, ""):
         m = Merger()
         m.options.drop_tables.extend(["vhea", "vmtx", "VORG"])
-        argon_path = sanitize_notdef(f"Argon-{w}.ttf")
         # Argon 在前: Merger 给后来者(思源)的重名字形加 .1 后缀,
         # 西文字形保住 Argon 的原名/原轮廓/原度量, GSUB 引用同步有效。
         font = m.merge([argon_path, f"SHS-{w}.ttf"])
@@ -242,35 +266,48 @@ for w in WEIGHTS:
             del font["vmtx"]
         font["OS/2"].usWeightClass = w
         fix_post_names(font)
+        # 第 2.2 步: TUI 符号宽度/字形规范化——统一 1 列 advance、收敛超宽轮廓。
+        # ✓ ✗ 等已由 Argon 原生提供, 这里只调度量与超宽图形, 不再从别的字体借字。
+        # 第 2.3 步: 以 <> 为母版重画 8 枚连字（bar 族 5 + plus 族 3）, chevron 的
+        # 端面/臂厚/中缝逐档从同档 <> 归一化读出, 按三格排布重画；plus 族 3 枚同时
+        # 挂进 calt 三层链（type-6 链 → type-4 连字 → type-2 多形, 照搬 ss03）。
+        # 两步都就地改这枚合并结果, 与 Merger 的产物共用同一次落盘；判据见
+        # sources/normalize_glyphs.py 与 sources/ligature_chevron.py。
+        normalize_glyphs.normalize_font(font, "hei", w)
+        ligature_chevron.rebuild_ligatures(font, "hei", w)
         font.save(out)
-        f = TTFont(out)
-        log(f"[2] {out} glyphs={f['maxp'].numGlyphs} upm={f['head'].unitsPerEm} "
-            f"ascent={f['hhea'].ascent} descent={f['hhea'].descent} "
-            f"sTypoAsc={f['OS/2'].sTypoAscender} sTypoDesc={f['OS/2'].sTypoDescender}")
-
-# ---------- 第 2.2 步: TUI 符号宽度/字形规范化 ----------
-# 统一 1 列 advance、收敛超宽轮廓。✓ ✗ 等已由 Argon 原生提供, 这里只调度量与超宽图形,
-# 不再从别的字体借字。必须在 varLib 之前完成, 让可变字体与 HVAR 都从规范化后的母版生成。
-import normalize_glyphs
-for w in WEIGHTS:
-    normalize_glyphs.normalize_master(Path(f"Merged-{w}.ttf"), "hei", w)
+        cache_fingerprint.write_stamp(out, merged_inputs, merged_sources, "")
+        chk = TTFont(out)
+        log(f"[2] {out} glyphs={chk['maxp'].numGlyphs} upm={chk['head'].unitsPerEm} "
+            f"ascent={chk['hhea'].ascent} descent={chk['hhea'].descent} "
+            f"sTypoAsc={chk['OS/2'].sTypoAscender} sTypoDesc={chk['OS/2'].sTypoDescender} "
+            f"{time.time()-step:.1f}s")
+    else:
+        log(f"[2] {out} skip")
 
 # ---------- 第 2.5 步: 母版裁到完整 VF 字集 ----------
 # Noto 全量 3 万多字形 × 6 母版会超过 2GB 容器内存；裁到 GB2312 一二级
 # 6763 字 + 西文/符号后，既保住现代中文覆盖，也能在限制内完成可变构建。
 import export_fonts
 _sample = sample_text()
+# 裁字集的行为由 export_fonts.py 与这两个参数共同决定，都进指纹
+_salt_full = f"{_sample}\n{LAYOUT_FEATURES}"
 for w in WEIGHTS:
     out = f"MergedFull-{w}.ttf"
-    if not os.path.exists(out):
+    step = time.time()
+    if not cache_fingerprint.is_fresh(out, [f"Merged-{w}.ttf"], [SELF, EXPORT_SRC], _salt_full):
         export_fonts.subset_master(f"Merged-{w}.ttf", out, _sample, LAYOUT_FEATURES)
-        f = TTFont(out)
-        log(f"[2.5] {out} glyphs={f['maxp'].numGlyphs}")
+        cache_fingerprint.write_stamp(out, [f"Merged-{w}.ttf"], [SELF, EXPORT_SRC], _salt_full)
+        chk = TTFont(out)
+        log(f"[2.5] {out} glyphs={chk['maxp'].numGlyphs} {time.time()-step:.1f}s")
+    else:
+        log(f"[2.5] {out} skip")
 
 # ---------- 第 3 步: designspace + varLib 重建 VF ----------
 from fontTools.designspaceLib import (
     DesignSpaceDocument, AxisDescriptor, SourceDescriptor)
 
+_step = time.time()
 doc = DesignSpaceDocument()
 ax = AxisDescriptor(tag="wght", name="Weight", minimum=100, maximum=900, default=400)
 doc.axes.append(ax)
@@ -280,21 +317,25 @@ for w in WEIGHTS:
                           location={"Weight": float(w)})
     doc.sources.append(sd)
 doc.write("MochuanHei.designspace")
-log("[3] MochuanHei.designspace written")
+log(f"[3] MochuanHei.designspace written {time.time()-_step:.1f}s")
 
 from fontTools.varLib import build
+_step = time.time()
 vf, *_ = build("MochuanHei.designspace")
-log(f"[3] VF built: axes={[(a.axisTag,a.minValue,a.defaultValue,a.maxValue) for a in vf['fvar'].axes]}")
+log(f"[3] VF built: axes={[(a.axisTag,a.minValue,a.defaultValue,a.maxValue) for a in vf['fvar'].axes]} "
+    f"{time.time()-_step:.1f}s")
 
 # ---------- 第 4 步: 改名 + OFL 许可 ----------
 import export_fonts
 VER = "Version 1"
 COPY = f"Copyright {2026} {PUBLISHER}."
+_step = time.time()
 export_fonts.apply_names(vf, FAMILY, VER, COPY, FAMILY_CN, PUBLISHER, styles=STYLES, vendor="MCH")
 vf.save(MASTER_VF)
-log(f"[4] {MASTER_VF} saved, family '{FAMILY}' (全流程只产出这一枚完整 VF 母体)")
+log(f"[4] {MASTER_VF} saved {time.time()-_step:.1f}s, family '{FAMILY}' (全流程只产出这一枚完整 VF 母体)")
 
 # ---------- 第 5 步: 验证 ----------
+_step = time.time()
 chk = TTFont(MASTER_VF)
 a = chk["fvar"].axes[0]
 assert (a.axisTag, a.minValue, a.maxValue, a.defaultValue) == ("wght", 100, 900, 400)
@@ -312,7 +353,7 @@ for ch in "永和九年墨川黑":
     assert ord(ch) in _cmap, f"missing {ch}"
 for cp in SYMBOL_PROBES:
     assert cp in _cmap, f"missing symbol U+{cp:04X}"
-log(f"[5] CJK coverage OK; family={chk['name'].getDebugName(1)}")
+log(f"[5] CJK coverage OK; family={chk['name'].getDebugName(1)} {time.time()-_step:.1f}s")
 
 # ---------- 第 6 步: 导出前端交付物 ----------
 # 由这枚完整 VF 派生子集，写进 targets/mochuan-hei/，共 7 个文件（含 CSS 声明）：
@@ -321,8 +362,10 @@ log(f"[5] CJK coverage OK; family={chk['name'].getDebugName(1)}")
 import export_fonts
 _sample = sample_text()
 live = tuple(k for k, v in lig.items() if v)
+_step = time.time()
 export_fonts.export(MASTER_VF, FAMILY, SLUG, extra_text=_sample,
                     family_cn=FAMILY_CN, publisher=PUBLISHER, styles=STYLES,
                     vendor="MCH", ligatures=live,
                     ligature_features=LIG_FEATURES,
                     layout_features=LAYOUT_FEATURES)
+log(f"[6] export {SLUG} {time.time()-_step:.1f}s")

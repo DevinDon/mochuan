@@ -17,16 +17,25 @@ cd "$(dirname "$0")/.."
 cmd="${1:-help}"
 shift || true
 
+# 总耗时打点：纳秒差用纯 bash 算术换算到 0.1s，避免依赖 bc/awk。
+_start=$(date +%s%N)
+_report() {   # $1 = 分支名
+  local ns=$(( $(date +%s%N) - _start ))
+  printf '[build] %s 总耗时 %d.%ds\n' "$1" $((ns / 1000000000)) $(((ns % 1000000000) / 100000000))
+}
+
 case "$cmd" in
   check)
     python3 sources/build_hei.py --check
     python3 sources/build_song.py --check
     ;;
   hei)
-    exec python3 sources/build_hei.py "$@"
+    python3 sources/build_hei.py "$@"
+    _report hei
     ;;
   song)
-    exec python3 sources/build_song.py "$@"
+    python3 sources/build_song.py "$@"
+    _report song
     ;;
   export-hei)
     exec python3 sources/build_hei.py --export-only "${1:-MochuanHei-master.ttf}"
@@ -41,11 +50,13 @@ case "$cmd" in
     exec python3 sources/synth_weights.py song "$@"
     ;;
   verify)
-    exec python3 sources/verify_fonts.py
+    python3 sources/verify_fonts.py
+    _report verify
     ;;
   all)
     python3 sources/build_hei.py
     python3 sources/build_song.py
+    _report all
     ;;
   help|--help|-h)
     sed -n '4,12p' "$0" | sed 's/^# \{0,1\}//'

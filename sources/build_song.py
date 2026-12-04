@@ -39,7 +39,8 @@ SHS_WEIGHT = {w: max(200, w) for w in WEIGHTS}
 # Monaspace 的编程连字分布在 liga + ss01-ss10，calt 负责 texture healing。
 LIG_FEATURES = {"calt": 1, "liga": 1, **{f"ss{i:02d}": 1 for i in range(1, 11)}}
 LIG_SEQS = ["->", "=>", "==", "!=", "<=", ">=", "::", "...", "//", "|>",
-            "<->", "<=>", "===", "!==", "-->", "<=="]
+            "<->", "<=>", "===", "!==", "-->", "<==",
+            "+>", "<+", "<+>"]
 LAYOUT_FEATURES = "calt,liga,ccmp,locl,dlig,rlig,clig," + ",".join(
     f"ss{i:02d}" for i in range(1, 11))
 
@@ -140,25 +141,43 @@ def sanitize_notdef(path):
     return out
 
 
-t0 = time.time()
-
 # ---------- 第 0 步: Monaspace OTF -> 可插值的 TTF 母版 ----------
 # 逐档单独 otf2ttf 会让各字重的节点数不一致（e f L R 5 6 8 9 等），varLib 重建
 # 时会静默跳过这些西文字形，导致它们不随字重变化。改为 7 档一起做兼容二阶化，
 # 天生不同构的少数字形以 Regular 为基准做轮廓法向合成，详见 compat_convert。
+# 缓存判据统一走 sources/cache_fingerprint.py：产物旁挂 {out}.stamp，记上游资产与
+# 生成源码的指纹；改源码、换 assets 或调参数都会让指纹失效，自动重建。
+import cache_fingerprint
+import ligature_chevron
+import normalize_glyphs
+SELF = str(Path(__file__).resolve())
+EXPORT_SRC = str(HERE / "export_fonts.py")
+NORMALIZE_SRC = str(HERE / "normalize_glyphs.py")
+CHEVRON_SRC = str(HERE / "ligature_chevron.py")
 import compat_convert
-if not all(os.path.exists(f"MonaXenon-{w}.ttf") for w in WEIGHTS):
+_COMPAT_SRCS = [SELF, str(HERE / "compat_convert.py")]
+_mona_inputs = sorted({MONA_SRC[w] for w in WEIGHTS})
+_step = time.time()
+if not all(cache_fingerprint.is_fresh(f"MonaXenon-{w}.ttf", _mona_inputs,
+                                     _COMPAT_SRCS, "")
+           for w in WEIGHTS):
     compat_convert.build_weights(
         MONA_DIR, BUILD, WEIGHTS,
         {w: MONA_MAP[w] for w in WEIGHTS},
         {w: s for s, w in compat_convert.STYLE_WEIGHT.items()},
     )
-    log(f"[0] 兼容 Monaspace 母版就绪 ({time.time()-t0:.1f}s)")
+    for w in WEIGHTS:
+        cache_fingerprint.write_stamp(f"MonaXenon-{w}.ttf", _mona_inputs,
+                                      _COMPAT_SRCS, "")
+    log(f"[0] 兼容 Monaspace 母版就绪 {time.time()-_step:.1f}s")
+else:
+    log("[0] MonaXenon skip")
 
 # ---------- 第 1 步: 思源宋体 VF 实例化静态母版 ----------
 for w in WEIGHTS:
     out = f"SongSHS-{w}.ttf"
-    if not os.path.exists(out):
+    step = time.time()
+    if not cache_fingerprint.is_fresh(out, [SHS_VF], [SELF], ""):
         f = TTFont(SHS_VF)
         # 名称稍后整表重写，这里不做命名更新，避免 STAT 缺少 800 档 AxisValue 报错。
         # inplace=True 必须写：否则 instancer 返回副本，存下来的还是默认 200 档。
@@ -170,9 +189,13 @@ for w in WEIGHTS:
             if tag in f:
                 del f[tag]
         f.save(out)
-        log(f"[1] {out} ({time.time()-t0:.1f}s)")
+        cache_fingerprint.write_stamp(out, [SHS_VF], [SELF], "")
+        log(f"[1] {out} {time.time()-step:.1f}s")
+    else:
+        log(f"[1] {out} skip")
 
 # ---------- 第 1.5 步: 统一垂直度量 ----------
+_step = time.time()
 for w in WEIGHTS:
     mp, sp = f"MonaXenon-{w}.ttf", f"SongSHS-{w}.ttf"
     m, s = TTFont(mp), TTFont(sp)
@@ -184,16 +207,22 @@ for w in WEIGHTS:
         setattr(m["OS/2"], attr, getattr(s["OS/2"], attr))
     m["OS/2"].usWeightClass = w
     m.save(mp)
+log(f"[1.5] 垂直度量对齐 {time.time()-_step:.1f}s")
 
 # ---------- 第 2 步: 合并静态母版 (Monaspace 在前保住字形名/GSUB) ----------
 from fontTools.ttLib.tables._h_m_t_x import table__h_m_t_x
 
 for w in WEIGHTS:
     out = f"SongMerged-{w}.ttf"
-    if not os.path.exists(out):
+    # 先做 notdef 改名（幂等），-fix 才是本步的真实输入，改前改名才好在守卫前取指纹
+    mona_path = sanitize_notdef(f"MonaXenon-{w}.ttf")
+    merged_inputs = [mona_path, f"SongSHS-{w}.ttf"]
+    # 2.2 规范化与 2.3 连字重画在本步的合并结果上就地跑，两模块源码一并进指纹
+    merged_sources = [SELF, NORMALIZE_SRC, CHEVRON_SRC]
+    step = time.time()
+    if not cache_fingerprint.is_fresh(out, merged_inputs, merged_sources, ""):
         m = Merger()
         m.options.drop_tables.extend(["vhea", "vmtx", "VORG"])
-        mona_path = sanitize_notdef(f"MonaXenon-{w}.ttf")
         font = m.merge([mona_path, f"SongSHS-{w}.ttf"])
 
         # hmtx 合并对重名/新增字形不可靠，按 mega order 从两个源重建；西文侧最后覆盖
@@ -213,32 +242,44 @@ for w in WEIGHTS:
             del font["vmtx"]
         font["OS/2"].usWeightClass = w
         fix_post_names(font)
+        # 第 2.2 步: TUI 符号宽度/字形规范化——统一 1 列 advance、收敛超宽轮廓、补齐缺字。
+        # 第 2.3 步: 与墨川黑同案, 几何逐档从同档 <> 归一化读出后按三格重画 8 枚连字,
+        # plus 族 3 枚挂进 calt 三层链（type-6 链 → type-4 连字 → type-2 多形）。
+        # 两步都就地改这枚合并结果, 与 Merger 的产物共用同一次落盘；判据见
+        # sources/normalize_glyphs.py 与 sources/ligature_chevron.py。
+        normalize_glyphs.normalize_font(font, "song", w)
+        ligature_chevron.rebuild_ligatures(font, "song", w)
         font.save(out)
-        f = TTFont(out)
-        log(f"[2] {out} glyphs={f['maxp'].numGlyphs} upm={f['head'].unitsPerEm} "
-            f"ascent={f['hhea'].ascent} descent={f['hhea'].descent}")
-
-# ---------- 第 2.2 步: TUI 符号宽度/字形规范化 ----------
-# 统一 1 列 advance、收敛超宽轮廓、补齐缺字。必须在 varLib 之前完成。
-import normalize_glyphs
-for w in WEIGHTS:
-    normalize_glyphs.normalize_master(Path(f"SongMerged-{w}.ttf"), "song", w)
+        cache_fingerprint.write_stamp(out, merged_inputs, merged_sources, "")
+        chk = TTFont(out)
+        log(f"[2] {out} glyphs={chk['maxp'].numGlyphs} upm={chk['head'].unitsPerEm} "
+            f"ascent={chk['hhea'].ascent} descent={chk['hhea'].descent} "
+            f"{time.time()-step:.1f}s")
+    else:
+        log(f"[2] {out} skip")
 
 # ---------- 第 2.5 步: 母版裁到完整 VF 字集 ----------
 # 全量 3 万多字形 × 9 母版会超过 2GB 容器内存；裁到 GB2312 一二级 6763 字
 # + 西文/符号后，保住现代中文覆盖，也能在限制内完成可变构建。
 import export_fonts
+# 裁字集的行为由 export_fonts.py 与这两个参数共同决定，都进指纹
+_salt_full = f"{_sample_text()}\n{LAYOUT_FEATURES}"
 for w in WEIGHTS:
     out = f"SongMergedFull-{w}.ttf"
-    if not os.path.exists(out):
+    step = time.time()
+    if not cache_fingerprint.is_fresh(out, [f"SongMerged-{w}.ttf"], [SELF, EXPORT_SRC], _salt_full):
         export_fonts.subset_master(f"SongMerged-{w}.ttf", out, _sample_text(),
                                    LAYOUT_FEATURES)
-        f = TTFont(out)
-        log(f"[2.5] {out} glyphs={f['maxp'].numGlyphs}")
+        cache_fingerprint.write_stamp(out, [f"SongMerged-{w}.ttf"], [SELF, EXPORT_SRC], _salt_full)
+        chk = TTFont(out)
+        log(f"[2.5] {out} glyphs={chk['maxp'].numGlyphs} {time.time()-step:.1f}s")
+    else:
+        log(f"[2.5] {out} skip")
 
 # ---------- 第 3 步: designspace + varLib 重建 VF ----------
 from fontTools.designspaceLib import DesignSpaceDocument, AxisDescriptor, SourceDescriptor
 
+_step = time.time()
 doc = DesignSpaceDocument()
 doc.axes.append(AxisDescriptor(tag="wght", name="Weight",
                                minimum=100, maximum=900, default=400))
@@ -247,22 +288,26 @@ for w in WEIGHTS:
         filename=f"SongMergedFull-{w}.ttf", name=f"{FAMILY} {STYLE[w]}",
         location={"Weight": float(w)}))
 doc.write("MochuanSong.designspace")
-log("[3] MochuanSong.designspace written")
+log(f"[3] MochuanSong.designspace written {time.time()-_step:.1f}s")
 
 from fontTools.varLib import build
+_step = time.time()
 vf, *_ = build("MochuanSong.designspace")
-log(f"[3] VF built: axes={[(a.axisTag, a.minValue, a.defaultValue, a.maxValue) for a in vf['fvar'].axes]}")
+log(f"[3] VF built: axes={[(a.axisTag, a.minValue, a.defaultValue, a.maxValue) for a in vf['fvar'].axes]} "
+    f"{time.time()-_step:.1f}s")
 
 # ---------- 第 4 步: 改名 + OFL 许可 ----------
 import export_fonts
 VER = "Version 1"
 COPY = f"Copyright {2026} {PUBLISHER}."
+_step = time.time()
 export_fonts.apply_names(vf, FAMILY, VER, COPY, FAMILY_CN, PUBLISHER,
                          styles=STYLES, vendor="MCS")
 vf.save(MASTER_VF)
-log(f"[4] {MASTER_VF} saved, family '{FAMILY}'")
+log(f"[4] {MASTER_VF} saved {time.time()-_step:.1f}s, family '{FAMILY}'")
 
 # ---------- 第 5 步: 验证 ----------
+_step = time.time()
 chk = TTFont(MASTER_VF)
 a = chk["fvar"].axes[0]
 assert (a.axisTag, a.minValue, a.maxValue, a.defaultValue) == ("wght", 100, 900, 400)
@@ -278,15 +323,17 @@ assert any(lig.values()), "no ligature survived"
 cmap = chk.getBestCmap()
 for ch in "永和九年墨川宋":
     assert ord(ch) in cmap, f"missing {ch}"
-log(f"[5] CJK coverage OK; family={chk['name'].getDebugName(1)}")
+log(f"[5] CJK coverage OK; family={chk['name'].getDebugName(1)} {time.time()-_step:.1f}s")
 
 # ---------- 第 6 步: 导出前端交付物 ----------
 # 写进 targets/mochuan-song/，共 7 个文件（含 CSS 声明）：
 #   完整版  -> mochuan-song.{ttf,otf,woff2}
 #   前端子集 -> mochuan-song-subset.{ttf,otf,woff2}
 live = tuple(k for k, v in lig.items() if v)
+_step = time.time()
 export_fonts.export(MASTER_VF, FAMILY, SLUG, extra_text=_sample_text(),
                     family_cn=FAMILY_CN, publisher=PUBLISHER,
                     styles=STYLES, vendor="MCS", ligatures=live,
                     ligature_features=LIG_FEATURES,
                     layout_features=LAYOUT_FEATURES)
+log(f"[6] export {SLUG} {time.time()-_step:.1f}s")
