@@ -369,35 +369,50 @@ def _subset_weight(w):
 
 _run_per_weight("2.5", _subset_weight, WEIGHTS)
 
-# ---------- 第 3 步: designspace + varLib 重建 VF ----------
+# ---------- 第 3 步: designspace + varLib 重建 VF，就地改名后落盘 ----------
+# 原第 3/4 步合并为一步：varLib.build 交回的是内存 TTFont，紧接着 apply_names，
+# 整枚母版只 save 一次（省掉一次全量落盘）。
+# 守卫输入为全部 SongMergedFull-*，源码取本文件与 export_fonts.py（命名/许可规则来源），
+# salt 收轴定义与版本常量；designspace 与母版缺任一即重建。
 from fontTools.designspaceLib import DesignSpaceDocument, AxisDescriptor, SourceDescriptor
 
-_step = time.time()
-doc = DesignSpaceDocument()
-doc.axes.append(AxisDescriptor(tag="wght", name="Weight",
-                               minimum=100, maximum=900, default=400))
-for w in WEIGHTS:
-    doc.sources.append(SourceDescriptor(
-        filename=f"SongMergedFull-{w}.ttf", name=f"{FAMILY} {STYLE[w]}",
-        location={"Weight": float(w)}))
-doc.write("MochuanSong.designspace")
-log(f"[3] MochuanSong.designspace written {time.time()-_step:.1f}s")
-
-from fontTools.varLib import build
-_step = time.time()
-vf, *_ = build("MochuanSong.designspace")
-log(f"[3] VF built: axes={[(a.axisTag, a.minValue, a.defaultValue, a.maxValue) for a in vf['fvar'].axes]} "
-    f"{time.time()-_step:.1f}s")
-
-# ---------- 第 4 步: 改名 + OFL 许可 ----------
-import export_fonts
+DESIGNSPACE = "MochuanSong.designspace"
 VER = "Version 1"
 COPY = f"Copyright {2026} {PUBLISHER}."
+_AXIS = ("wght", "Weight", 100, 900, 400)
+_VF_INPUTS = [f"SongMergedFull-{w}.ttf" for w in WEIGHTS]
+_VF_SALT = "\n".join((
+    repr(_AXIS), repr(sorted(STYLE.items())), repr(STYLES),
+    VER, COPY, FAMILY, FAMILY_CN, PUBLISHER, SLUG, MASTER_VF, "MCS",
+))
 _step = time.time()
-export_fonts.apply_names(vf, FAMILY, VER, COPY, FAMILY_CN, PUBLISHER,
-                         styles=STYLES, vendor="MCS")
-vf.save(MASTER_VF)
-log(f"[4] {MASTER_VF} saved {time.time()-_step:.1f}s, family '{FAMILY}'")
+if (all(os.path.exists(p) for p in _VF_INPUTS + [DESIGNSPACE, MASTER_VF])
+        and cache_fingerprint.is_fresh(MASTER_VF, _VF_INPUTS, [SELF, EXPORT_SRC], _VF_SALT)):
+    log("[3] VF built skip")
+else:
+    doc = DesignSpaceDocument()
+    doc.axes.append(AxisDescriptor(tag=_AXIS[0], name=_AXIS[1], minimum=_AXIS[2],
+                                   maximum=_AXIS[3], default=_AXIS[4]))
+    for w in WEIGHTS:
+        doc.sources.append(SourceDescriptor(
+            filename=f"SongMergedFull-{w}.ttf", name=f"{FAMILY} {STYLE[w]}",
+            location={"Weight": float(w)}))
+    doc.write(DESIGNSPACE)
+    log(f"[3] {DESIGNSPACE} written {time.time()-_step:.1f}s")
+
+    from fontTools.varLib import build
+    _step = time.time()
+    vf, *_ = build(DESIGNSPACE)
+    log(f"[3] VF built: axes={[(a.axisTag, a.minValue, a.defaultValue, a.maxValue) for a in vf['fvar'].axes]} "
+        f"{time.time()-_step:.1f}s")
+
+    # 第 4 步内容: 改名 + OFL 许可，直接改同一枚内存 TTFont 后落盘。
+    _step = time.time()
+    export_fonts.apply_names(vf, FAMILY, VER, COPY, FAMILY_CN, PUBLISHER,
+                             styles=STYLES, vendor="MCS")
+    vf.save(MASTER_VF)
+    cache_fingerprint.write_stamp(MASTER_VF, _VF_INPUTS, [SELF, EXPORT_SRC], _VF_SALT)
+    log(f"[4] {MASTER_VF} saved {time.time()-_step:.1f}s, family '{FAMILY}'")
 
 # ---------- 第 5 步: 验证 ----------
 _step = time.time()
