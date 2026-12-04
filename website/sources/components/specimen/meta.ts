@@ -100,6 +100,9 @@ const MONASPACE_LIGATURES: LigatureItem[] = [
   { seq: "!==", label: "恒不等于" },
   { seq: "-->", label: "长箭头" },
   { seq: "<==", label: "左推箭头" },
+  { seq: "+>", label: "加号右尖括号" },
+  { seq: "<+", label: "左尖括号加号" },
+  { seq: "<+>", label: "加号双尖括号" },
 ]
 
 const HEI_LIGATURES = MONASPACE_LIGATURES

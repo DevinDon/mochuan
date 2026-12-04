@@ -34,9 +34,11 @@ CASES = [
         "web": target_file("MochuanHei", "-subset.ttf"),
         "cell": normalize_glyphs.HEI_CELL,
         "styles": 9,
-        # 黑体与宋体同源 Monaspace 家族，编程连字都在 liga + ss01-ss10。
+        # 黑体与宋体同源 Monaspace 家族，编程连字都在 liga + ss01-ss10；
+        # 末尾三组是 ligature_chevron.py 新增的 plus 族自定义连字（挂 calt）。
         "ligatures": ("->", "=>", "==", "!=", "<=", ">=", "::", "...",
-                      "//", "|>", "<->", "<=>", "===", "!==", "-->", "<=="),
+                      "//", "|>", "<->", "<=>", "===", "!==", "-->", "<==",
+                      "+>", "<+", "<+>"),
         "features": {"calt": 1, "liga": 1,
                      **{f"ss{i:02d}": 1 for i in range(1, 11)}},
     },
@@ -48,7 +50,8 @@ CASES = [
         "cell": normalize_glyphs.SONG_CELL,
         "styles": 9,
         "ligatures": ("->", "=>", "==", "!=", "<=", ">=", "::", "...",
-                      "//", "|>", "<->", "<=>", "===", "!==", "-->", "<=="),
+                      "//", "|>", "<->", "<=>", "===", "!==", "-->", "<==",
+                      "+>", "<+", "<+>"),
         "features": {"calt": 1, "liga": 1,
                      **{f"ss{i:02d}": 1 for i in range(1, 11)}},
     },

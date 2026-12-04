@@ -357,7 +357,8 @@ def _ligature_config(family, master):
     # liga + ss01-ss10，导出配置完全相同。
     import export_fonts
     seqs = ["->", "=>", "==", "!=", "<=", ">=", "::", "...", "//", "|>",
-            "<->", "<=>", "===", "!==", "-->", "<=="]
+            "<->", "<=>", "===", "!==", "-->", "<==",
+            "+>", "<+", "<+>"]
     feats = {"calt": 1, "liga": 1, **{f"ss{i:02d}": 1 for i in range(1, 11)}}
     layout = "calt,liga,ccmp,locl,dlig,rlig,clig," + ",".join(
         f"ss{i:02d}" for i in range(1, 11)

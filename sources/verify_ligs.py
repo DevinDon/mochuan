@@ -18,6 +18,10 @@ calt_looks = set()
 for r in gsub.FeatureList.FeatureRecord:
     if r.FeatureTag == "calt":
         calt_looks.update(r.Feature.LookupListIndex)
+
+# 非 Monaspace 上游的自定义连字：连字名逐个登记，便于核对新建字形是否真被 calt 引用。
+CUSTOM_LIGATURES = {"colon_colon_equal.liga", "plus_greater.liga",
+                    "less_plus.liga", "less_plus_greater.liga"}
 seqs = set()
 custom = []
 for li in sorted(calt_looks):
@@ -28,11 +32,11 @@ for li in sorted(calt_looks):
         for first, ligs in st.ligatures.items():
             for lig in ligs:
                 comps = lig.Component  # GSUB 里 Component 不含首个(覆盖)字形
-                if lig.LigGlyph == "colon_colon_equal.liga":
-                    custom.append([first] + list(comps))
+                if lig.LigGlyph in CUSTOM_LIGATURES:
+                    custom.append([lig.LigGlyph, first] + list(comps))
                 chars = [g2u.get(g) for g in [first] + list(comps)]
                 if all(c is not None and 33 <= c < 127 for c in chars) and 2 <= len(chars) <= 5:
                     seqs.add("".join(chr(c) for c in chars))
 out = sorted(seqs)
 print(json.dumps(out, ensure_ascii=False))
-print("custom ligature components:", custom, file=sys.stderr)
+print("custom ligatures:", custom, file=sys.stderr)

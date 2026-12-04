@@ -291,11 +291,17 @@ Merger.merge([Argon-{w}-fix.ttf, SHS-{w}.ttf])
 
 ### 第 3 步：保留 Argon 的布局表
 
-黑体不再注入任何自定义连字（早期版本的 `::=` 已移除），与宋体同构：合并时
-在第 1.5 步删掉思源侧布局表后，`Merged-{w}.ttf` 的 `GSUB`/`GPOS` 就是 Argon
-原表——`liga` 与 `ss01–ss10` 的编程连字、`calt` 的字形疏密修补全部原样继承。
-这依赖第 1.5 步先清掉 `FeatureVariations`，使六档母版持有同一套完整 lookup，
-`varLib` 才能在各档间一致地重建。
+黑体与宋体同构：合并时在第 1.5 步删掉思源侧布局表后，`Merged-{w}.ttf` 的
+`GSUB`/`GPOS` 就是 Argon 原表——`liga` 与 `ss01–ss10` 的编程连字、`calt`
+的字形疏密修补全部原样继承。这依赖第 1.5 步先清掉 `FeatureVariations`，使六档
+母版持有同一套完整 lookup，`varLib` 才能在各档间一致地重建。
+
+第 2.3 步（`ligature_chevron.py`）在这张原表上再以 `<>` 为几何母版改 8 枚
+连字：重画 `|>` `<|` `<|>` `>>` `<<`（字形 `bar_greater` `less_bar`
+`less_bar_greater` `greater_greater` `less_less`），新增 `+>` `<+` `<+>`
+（字形 `plus_greater.liga` `less_plus.liga` `less_plus_greater.liga`）；
+新增三枚挂 `calt`，按 ss03 的三层链注入（type-6 上下文链 → type-4 连字 →
+type-2 多形），逐档幂等，早期版本的 `::=` 已移除。
 
 ### 第 3.2 步：TUI 符号单宽化
 
@@ -561,7 +567,7 @@ vendor:      MCS
 - 端点 100≠200、800≠900：西文 `e g L R 5 6 8 9` 与中文 `永 中` 在两端都有独立
   轮廓（`synth_weights.py` 末尾的 `endpoint probes` 给出画布差异）；
 - GSUB 至少含 `calt`、`liga`、`ss01`、`ss03`；
-- 16 组编程连字至少有一组能通过 HarfBuzz 开关差异验证；
+- 19 组编程连字至少有一组能通过 HarfBuzz 开关差异验证；
 - cmap 含 `永和九年墨川宋`。
 
 ### 第 6 步：导出
@@ -754,7 +760,7 @@ python3 sources/verify_fonts.py
 - `gvar` 对 `A`、`一` 有真实变化；
 - 端点 100≠200 与 800≠900：西文 `e g L R 5 6 8 9`、中文 `永 中` 在八/九档上有
   互不相同的画布（端点已外推，没有折叠成邻档）；
-- 黑体 6 组、宋体 16 组连字在子集里仍能触发；
+- 黑体、宋体各 19 组连字在子集里仍能触发；
 - `targets/mochuan-hei` 与 `targets/mochuan-song` 各恰好 7 个交付文件且非空，
   交付物只放家族目录，中间产物在 `targets/cache/`；`LICENSE` 存在。
 
