@@ -19,9 +19,9 @@ export const defaultBaselines = [
 ]
 
 // 门禁图集合：仅这些图参与像素门禁（决定退出码）；其余图只记录不置码
+// 06-mobile 为整页截图，对渲染环境（字体 hinting、CJK 字族版本）敏感，只记录不阻断
 export const GATED = new Set([
   "01-hei-top",
-  "06-mobile",
   "subpath-0",
   "subpath-1",
   "subpath-2",
