@@ -319,6 +319,7 @@ def main():
 
     refined = refine_vf(TTFont(master), args.family)
 
+    import cache_fingerprint
     import export_fonts
 
     export_fonts.apply_names(
@@ -350,6 +351,19 @@ def main():
             ligature_features=lig_feats,
             layout_features=layout_feats,
         )
+        # 与构建第 6 步同口径落戳：刚导出的 7 个交付文件就是最新，
+        # 下次 build.sh hei/all 的第 6 步直接 skip，不再冗余重导一遍。
+        inputs, sources, salt, stamp = export_fonts.export_fingerprint(
+            cfg["slug"], str(master), layout_feats, lig_feats,
+            export_fonts.SAMPLE_TEXT,
+        )
+        cache_fingerprint.write_stamp(
+            export_fonts.delivery_files(cfg["slug"])[0], inputs, sources, salt,
+            stamp=stamp,
+        )
+        log(f"[synth] export stamp -> {Path(stamp).name}")
+
+    log("[synth] 母版已精修：后续改源码或上游资产会触发重建，覆盖本次精修结果")
 
 
 def _ligature_config(family, master):

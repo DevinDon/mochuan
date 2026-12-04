@@ -443,16 +443,14 @@ log(f"[5] CJK coverage OK; family={chk['name'].getDebugName(1)} {time.time()-_st
 live = tuple(k for k, v in lig.items() if v)
 _step = time.time()
 _export_files = export_fonts.delivery_files(SLUG)
-_export_stamp = f"export-{SLUG}.stamp"
-# salt 收交付版本常量与所有影响产物内容的导出配置，改任一项都重导
-_export_salt = "\n".join((
-    export_fonts.VERSION, export_fonts.VERSION_NUM, str(export_fonts.SUBSET_WEIGHT),
-    export_fonts.SAMPLE_TEXT, _sample_text(), LAYOUT_FEATURES,
-    repr(sorted(LIG_FEATURES.items())), repr(export_fonts.UNICODE_RANGES),
-))
+# 判据（输入母版、生成源码、配置 salt、戳位置）统一从 export_fonts 取，
+# 与 refine-song 精修路径同一处定义，两边写出的戳必然同口径。
+(_export_inputs, _export_sources,
+ _export_salt, _export_stamp) = export_fonts.export_fingerprint(
+    SLUG, MASTER_VF, LAYOUT_FEATURES, LIG_FEATURES, _sample_text())
 if (all(os.path.exists(p) for p in _export_files)
-        and cache_fingerprint.is_fresh(_export_files[0], [MASTER_VF],
-                                       [SELF, EXPORT_SRC], _export_salt,
+        and cache_fingerprint.is_fresh(_export_files[0], _export_inputs,
+                                       _export_sources, _export_salt,
                                        stamp=_export_stamp)):
     log(f"[6] export {SLUG} skip")
 else:
@@ -461,7 +459,7 @@ else:
                         styles=STYLES, vendor="MCS", ligatures=live,
                         ligature_features=LIG_FEATURES,
                         layout_features=LAYOUT_FEATURES)
-    cache_fingerprint.write_stamp(_export_files[0], [MASTER_VF],
-                                  [SELF, EXPORT_SRC], _export_salt,
+    cache_fingerprint.write_stamp(_export_files[0], _export_inputs,
+                                  _export_sources, _export_salt,
                                   stamp=_export_stamp)
     log(f"[6] export {SLUG} {time.time()-_step:.1f}s")

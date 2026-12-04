@@ -53,6 +53,30 @@ def delivery_files(slug, outdir=None):
     return [os.path.join(outdir, name) for name in names]
 
 
+def export_fingerprint(slug, master_path, layout_features, lig_features, sample_text):
+    """导出守卫的判据四元组：(inputs, sources, salt, stamp)。
+
+    常规构建第 6 步（build_hei / build_song）与端点精修（synth_weights）共用
+    这一处，salt 只有这一份表达式。精修补导后按同口径落戳，下次构建即可
+    skip，不会把刚导过的 7 个交付文件再导一遍，也不会因两处口径漂移误判。
+    """
+    dir_name, _base = FAMILY_TARGETS.get(slug, (slug.lower(), slug.lower()))
+    family = dir_name.split("-", 1)[-1]        # mochuan-hei -> hei
+    sources = [os.path.join(HERE, f"build_{family}.py"),
+               os.path.join(HERE, "export_fonts.py")]
+    # salt 收交付版本常量与所有影响产物内容的导出配置，改任一项都重导
+    salt = "\n".join((
+        VERSION, VERSION_NUM, str(SUBSET_WEIGHT), SAMPLE_TEXT, sample_text,
+        layout_features, repr(sorted(lig_features.items())),
+        repr(UNICODE_RANGES),
+    ))
+    # 戳与母版同目录（cache），交付目录仍只放 7 个文件；母版缺省落在构建目录下，
+    # 因此路径按母版所在目录解析，与调用方的 cwd 无关。
+    stamp = os.path.join(os.path.dirname(os.path.abspath(master_path)),
+                         f"export-{slug}.stamp")
+    return [master_path], sources, salt, stamp
+
+
 # 站点样例字：构建时并入完整 VF 与前端子集的字集，防止网页示例文案被裁掉。
 # 直接随代码维护，不再单独存文件；编辑时保持与站点展示文案一致。
 SAMPLE_TEXT = r"""!"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\]^_`abcdefghijklmnopqrstuvwxyz{|}~
