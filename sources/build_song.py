@@ -319,8 +319,8 @@ def _merge_weight(w):
         font["OS/2"].usWeightClass = w
         fix_post_names(font)
         # 第 2.2 步: TUI 符号宽度/字形规范化——统一 1 列 advance、收敛超宽轮廓、补齐缺字。
-        # 第 2.3 步: 与墨川黑同案, 几何逐档从同档 <> 归一化读出后按三格重画 8 枚连字,
-        # plus 族 3 枚挂进 calt 三层链（type-6 链 → type-4 连字 → type-2 多形）。
+        # 第 2.3 步: 与墨川黑同案, 几何逐档从同档 <> 归一化读出、部件紧贴排布重画
+        # 8 枚连字, plus 族 3 枚挂进 calt 三层链（type-6 链 → type-4 连字 → type-2 多形）。
         # 两步都就地改这枚合并结果, 与 Merger 的产物共用同一次落盘；判据见
         # sources/normalize_glyphs.py 与 sources/ligature_chevron.py。
         normalize_glyphs.normalize_font(font, "song", w)

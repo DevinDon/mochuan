@@ -1,24 +1,27 @@
 #!/usr/bin/env python3
-"""以 <>（less_greater）为唯一几何母版，重画 bar 族与 plus 族连字轮廓。
+"""以 <>（less_greater）为唯一几何母版，紧贴重画 bar 族与 plus 族连字轮廓。
 
-施工判据（用户定案 G2 + H2；uPM 1000，单格 620u，advance 恒 620）：
+施工判据（uPM 1000，单格 620u，advance 恒 620）：
 
 1. 母版：每档母版自带的 <>（less_greater）。chevron 的几何不是常数，逐档从该
-   字形归一化读出四个量——竖直端面高 face、臂厚 arm、中缝宽 seam（<> 中柱半宽）、
-   腰口高 waist，加上端面中心 center 与半高 half，并由此确定臂的斜率
-   （center+half 与端面顶角连线的仰角；上游 <> 的臂并非 45°，斜率是结果量，
-   不是输入量，故不写死角度）。
-2. 格位：字形原点在最后一格的起点，单格 620u。chevron 落在自己那一格里，
-   尖点距该格外缘 TIP_INSET（75u）；中格放竖线（bar 族）或十字（plus 族），
-   居中于该格。
-3. 竖线：宽 = <> 该档中缝宽（400 档 hei 84u），高取同档 bar 字形 ink 范围。
-4. 十字：取 plus 本体尺寸（400 档 481 高 × 474 宽），逐档按同档 plus 实测矩形，
-   纵向位置原样沿用 plus（不加高、不改中柱）。
-5. 轮廓拆分沿用上游族内惯例：hei 每枚 chevron 拆成两只臂形 + 两块缝帽（分离
-   轮廓，Argon 风格），song 合成单条轮廓（Xenon 风格）；十字同理（hei 两矩形、
-   song 单条 12 点）。
-6. 只写 glyf / hmtx / post / maxp 与 GSUB，不加 cmap；八枚之外的字形一个点都不动。
-7. GSUB：plus 族三枚连字挂进 calt 链尾（type-6 链 → type-4 连字 → type-2 多形），
+   字形归一化读出——竖直端面高 face、臂厚 arm、中缝宽 seam（<> 中柱半宽）、
+   腰口高 waist、臂端面内侧角点 end，加上端面中心 center 与半高 half，并由此确定
+   臂的斜率（center+half 与端面顶角连线的仰角；上游 <> 的臂并非 45°，斜率是
+   结果量，不是输入量，故不写死角度）。
+2. 紧贴排布：不再按格位平铺，也不缩放。部件按"列"定位——<> 的中柱是一列（宽
+   2*seam、高 2*half、纵向 center±half），竖线与十字占这一列；chevron 的臂端面
+   贴该列边缘、尖点朝外；两枚同向 chevron 之间没有列，后一枚的墨迹左缘直接等于
+   前一枚的墨迹右缘。所有相接处间隙恒为 0。
+3. 竖线：即 <> 中柱本身（400 档 hei 宽 84u、高 712u、y −28..684）。
+4. 十字：<> 中柱作竖杠 + plus 本体的横杠（400 档宽 474u、厚 81u）；横杠纵向
+   中心对齐中柱中心（整数坐标下允许 0.5u 取整）。
+5. 居中：整枚字形在所占格数（2 格 1240u / 3 格 1860u）内按墨迹包围盒居中，
+   两侧留白 = 格数宽度与墨迹宽度之差；advance 恒 620，原点在最后一格起点。
+6. 轮廓拆分沿用上游族内惯例：hei 每枚 chevron 拆成上臂 + 下臂两条轮廓（分离
+   轮廓，Argon 风格），song 合成单条 8 点轮廓（Xenon 风格）；十字同理（hei 两
+   矩形、song 单条 12 点）。
+7. 只写 glyf / hmtx / post / maxp 与 GSUB，不加 cmap；八枚之外的字形一个点都不动。
+8. GSUB：plus 族三枚连字挂进 calt 链尾（type-6 链 → type-4 连字 → type-2 多形），
    结构照搬母版 ss03 的 less+hyphen+greater 三层链；既有 calt / liga / ss01–ss10
    的 lookup 一个都不改。
 
@@ -46,12 +49,12 @@ from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib import TTFont
 
 CELL = 620                  # 单格 advance；连字恒 620
-TIP_INSET = 75              # 尖点距所在格外缘的内缩量（3 格连字总宽因此恰为 1710u）
 CHEVRON = "less_greater"    # 唯一几何母版
 WAIST_BAND = 0.15           # 腰口点搜索带宽（相对半高）
+JOINT_PARTS = ("bar", "plus")   # 占满整列（宽 2*seam、高 2*half）的部件，列本体
 FAMILIES = ("hei", "song")
 
-# 字形 -> 自左至右的组件（组件数 = 占格数）
+# 字形 -> 自左至右的组件（组件数 = 占格数）；相接规则见 _layout
 GLYPH_PLAN = {
     "bar_greater": ("bar", "greater"),
     "less_bar": ("less", "bar"),
@@ -103,7 +106,7 @@ def _distance_to_line(point, a, b):
 
 
 def _chevron_params(glyf):
-    """从 <> 归一化 chevron 几何：center/half/face/seam/arm/waist。"""
+    """从 <> 归一化 chevron 几何：center/half/face/seam/arm/waist/end。"""
     pts = _points(glyf, CHEVRON)
     tip = max(x for x, _ in pts)
     face_ys = [y for x, y in pts if x == tip]
@@ -129,6 +132,16 @@ def _chevron_params(glyf):
         raise RuntimeError(f"{CHEVRON}: 腰口两侧 x 不齐（{upper[0]} / {lower[0]}），判据失配")
     face_top, face_bottom = max(face_ys), min(face_ys)
     arm = _distance_to_line(upper, (seam, top), (tip, face_top))
+    # 臂端面内侧角点：<> 里臂端面止于中缝的那一小段斜面（被缝帽盖住）。逐档实测——
+    # 取「到上臂外缘垂距 ≈ 臂厚」的候选点，即真正落在内缘上的那个角点；按臂厚反推
+    # 会得到另一条切角，臂端面暴露时（>> / <<）与 <> 不一致。
+    outer = ((seam, top), (tip, face_top))
+    ends = [(x, y) for x, y in pts if abs(x) <= seam and center < y < top]
+    if not ends:
+        raise RuntimeError(f"{CHEVRON}: 找不到臂端面内侧角点，判据失配")
+    end = min(ends, key=lambda q: abs(_distance_to_line(q, *outer) - arm))
+    if abs(_distance_to_line(end, *outer) - arm) > 2:
+        raise RuntimeError(f"{CHEVRON}: 臂端面内侧角点 {end} 不在内缘上，判据失配")
     params = {
         "center": center,
         "half": half,
@@ -137,6 +150,7 @@ def _chevron_params(glyf):
         "arm": arm,
         "waist": upper[1] - lower[1],
         "tip": tip,
+        "end": end,
     }
     if not all(params[k] > 0 for k in ("half", "face", "seam", "arm")):
         raise RuntimeError(f"{CHEVRON}: 几何量非正 {params}")
@@ -144,7 +158,7 @@ def _chevron_params(glyf):
 
 
 def _cross_params(glyf):
-    """从 plus 读出横杠 / 竖杠两组矩形（hei 两矩形、song 单轮廓同解）。"""
+    """从 plus 读出横杠矩形（竖杠改由 <> 中柱充当，竖杠矩形只作判据校验）。"""
     pts = _points(glyf, "plus")
     hx0, hx1 = min(x for x, _ in pts), max(x for x, _ in pts)
     vy0, vy1 = min(y for _, y in pts), max(y for _, y in pts)
@@ -154,15 +168,8 @@ def _cross_params(glyf):
         raise RuntimeError("plus: 横杠/竖杠端点缺失，判据失配")
     return {
         "hx0": hx0, "hx1": hx1, "hy0": min(hy), "hy1": max(hy),
-        "vx0": min(vx), "vx1": max(vx), "vy0": vy0, "vy1": vy1,
         "center": (hx0 + hx1) / 2.0,
     }
-
-
-def _bar_params(glyf):
-    """竖线：纵向沿用同档 bar 字形，横向取 <> 中缝宽。"""
-    pts = _points(glyf, "bar")
-    return {"y0": min(y for _, y in pts), "y1": max(y for _, y in pts)}
 
 
 def _mirror_y(points, center):
@@ -173,14 +180,19 @@ def _mirror_x(points):
     return [(-x, y) for x, y in points]
 
 
-def _greater_contours(p, tip_x, split):
-    """右 chevron 的轮廓（局部缝在 x=0、尖点在 <> 的 p['tip']，再整体平移到 tip_x）。"""
+def _greater_contours(p, column, split):
+    """右 chevron 的臂形：臂端面在 column+seam，尖点在 column+tip。
+
+    臂端面两侧角点分别是 a_out（column+seam, center+half）与 end（<> 实测的臂端面
+    内侧角点），故臂端面、臂厚、斜率、端面高都与同档 <> 一致。
+    """
     center, half, face = p["center"], p["half"], p["face"]
     seam, arm, waist = p["seam"], p["arm"], p["waist"]
+    tip = column + p["tip"]
     top_y, bottom_y = center + half, center - half
-    a_out = (seam, top_y)
-    t_top = (p["tip"], center + face / 2.0)
-    t_bot = (p["tip"], center - face / 2.0)
+    a_out = (column + seam, top_y)
+    t_top = (tip, center + face / 2.0)
+    t_bot = (tip, center - face / 2.0)
     dx, dy = t_top[0] - a_out[0], t_top[1] - a_out[1]
     length = math.hypot(dx, dy)
     ux, uy = dx / length, dy / length
@@ -193,74 +205,108 @@ def _greater_contours(p, tip_x, split):
 
     waist_y = waist / 2.0
     w_top = inner(center + waist_y)
-    a_in = inner(top_y - arm)             # 内缘止于缝帽下沿，臂身保持与 <> 同厚
+    a_in = (column + p["end"][0], p["end"][1])
     upper = [(w_top[0], center - waist_y), w_top, a_in, a_out, t_top, t_bot]
     lower = list(reversed(_mirror_y(upper, center)))
-    cap_top = [(-seam, top_y), (seam, top_y), (seam, top_y - arm), (-seam, top_y - arm)]
-    cap_bottom = list(reversed(_mirror_y(cap_top, center)))
     if split:
-        contours = [cap_top, upper, lower, cap_bottom]
-    else:
-        contours = [[
-            (-seam, top_y), (seam, top_y), t_top, t_bot, (seam, bottom_y), (-seam, bottom_y),
-            (-seam, bottom_y + arm), (a_in[0], 2.0 * center - a_in[1]),
-            (w_top[0], center - waist_y), w_top, a_in, (-seam, top_y - arm),
-        ]]
-    shift = tip_x - p["tip"]
-    return [[(x + shift, y) for x, y in contour] for contour in contours]
+        return [upper, lower]
+    return [[a_out, t_top, t_bot, (column + seam, bottom_y),
+             (a_in[0], 2.0 * center - a_in[1]), (w_top[0], center - waist_y),
+             w_top, a_in]]
 
 
-def _less_contours(p, tip_x, split):
-    """左 chevron：右 chevron 的 x 镜像并绕向后保持与上游同向绕。"""
-    mirrored = [[(-x, y) for x, y in contour] for contour in _greater_contours(p, p["tip"], split)]
-    shift = tip_x + p["tip"]
-    return [list(reversed([(x + shift, y) for x, y in contour])) for contour in mirrored]
+def _less_contours(p, column, split):
+    """左 chevron：column 处的右 chevron 取 x 镜像，绕向后与上游同向。"""
+    mirrored = [[(-x, y) for x, y in contour] for contour in _greater_contours(p, 0.0, split)]
+    return [list(reversed([(x + column, y) for x, y in contour])) for contour in mirrored]
 
 
-def _bar_contours(p, chevron, center_x):
-    """竖线：网格居中，宽取 <> 中缝宽。"""
+def _bar_contours(chevron, column):
+    """竖线：即 <> 中柱本身——宽 2*seam、纵向 center±half。"""
     seam = chevron["seam"]
-    return [[(center_x - seam, p["y0"]), (center_x + seam, p["y0"]),
-             (center_x + seam, p["y1"]), (center_x - seam, p["y1"])]]
+    bottom = chevron["center"] - chevron["half"]
+    top = chevron["center"] + chevron["half"]
+    return [[(column - seam, bottom), (column + seam, bottom),
+             (column + seam, top), (column - seam, top)]]
 
 
-def _cross_contours(p, center_x, split):
-    """十字：plus 本体，横向平移到网格中心，纵向原样。"""
-    shift = int(round(center_x - p["center"]))
+def _cross_contours(p, chevron, column, split):
+    """十字：<> 中柱作竖杠 + plus 本体横杠，横杠纵向中心对齐中柱中心。"""
+    seam = chevron["seam"]
+    bottom = chevron["center"] - chevron["half"]
+    top = chevron["center"] + chevron["half"]
+    shift = int(round(column - p["center"]))
     hx0, hx1 = p["hx0"] + shift, p["hx1"] + shift
-    vx0, vx1 = p["vx0"] + shift, p["vx1"] + shift
-    hy0, hy1, vy0, vy1 = p["hy0"], p["hy1"], p["vy0"], p["vy1"]
+    dy = int(round(chevron["center"] - (p["hy0"] + p["hy1"]) / 2.0))
+    hy0, hy1 = p["hy0"] + dy, p["hy1"] + dy
+    vx0, vx1 = column - seam, column + seam
     if split:
         return [
             [(hx0, hy1), (hx1, hy1), (hx1, hy0), (hx0, hy0)],
-            [(vx1, vy1), (vx1, vy0), (vx0, vy0), (vx0, vy1)],
+            [(vx1, top), (vx1, bottom), (vx0, bottom), (vx0, top)],
         ]
-    return [[(hx0, hy0), (hx0, hy1), (vx0, hy1), (vx0, vy1), (vx1, vy1), (vx1, hy1),
-             (hx1, hy1), (hx1, hy0), (vx1, hy0), (vx1, vy0), (vx0, vy0), (vx0, hy0)]]
+    return [[(hx0, hy0), (hx0, hy1), (vx0, hy1), (vx0, top), (vx1, top), (vx1, hy1),
+             (hx1, hy1), (hx1, hy0), (vx1, hy0), (vx1, bottom), (vx0, bottom), (vx0, hy0)]]
 
 
-def _cell_bounds(index, count):
-    """组件格位：最后一格的起点为原点。返回 (left, right)。"""
-    left = (index - count + 1) * CELL
-    return left, left + CELL
+def _extent(contours):
+    """轮廓集合的墨迹 x 范围；按落盘取整后的坐标算，间隙才可实测为 0。"""
+    xs = [int(round(x)) for contour in contours for x, _ in contour]
+    return min(xs), max(xs)
 
 
-def _layout(glyph_name, parts, chevron, cross, bar, split):
-    count = len(parts)
-    contours = []
+def _shift(contours, dx):
+    return [[(x + dx, y) for x, y in contour] for contour in contours]
+
+
+def _part_contours(part, chevron, cross, split, column):
+    if part == "greater":
+        return _greater_contours(chevron, column, split)
+    if part == "less":
+        return _less_contours(chevron, column, split)
+    if part == "bar":
+        return _bar_contours(chevron, column)
+    if part == "plus":
+        return _cross_contours(cross, chevron, column, split)
+    raise ValueError(f"未知组件 {part}")
+
+
+def _layout(parts, chevron, cross, split):
+    """按列紧贴排布组件，返回全部轮廓（未居中）。
+
+    相接规则：竖线与十字占满整列，相邻 chevron 的臂端面贴该列边缘（共享列心）；
+    两枚同向 chevron 之间没有列，后一枚的墨迹左缘直接等于前一枚的墨迹右缘。
+    """
+    contours, columns, right = [], [], None
     for index, part in enumerate(parts):
-        left, right = _cell_bounds(index, count)
-        if part == "greater":
-            contours += _greater_contours(chevron, right - TIP_INSET, split)
-        elif part == "less":
-            contours += _less_contours(chevron, left + TIP_INSET, split)
-        elif part == "bar":
-            contours += _bar_contours(bar, chevron, (left + right) / 2.0)
-        elif part == "plus":
-            contours += _cross_contours(cross, (left + right) / 2.0, split)
+        shares = index > 0 and (part in JOINT_PARTS or parts[index - 1] in JOINT_PARTS)
+        if index == 0:
+            column = 0.0
+        elif shares:
+            column = columns[-1]
         else:
-            raise ValueError(f"{glyph_name}: 未知组件 {part}")
+            probe = _part_contours(part, chevron, cross, split, 0.0)
+            column = right - _extent(probe)[0]
+        piece = _part_contours(part, chevron, cross, split, column)
+        lo, hi = _extent(piece)
+        if index > 0 and not shares and lo != right:
+            piece = _shift(piece, right - lo)   # 取整补偿：相接间隙恰为 0
+            lo, hi = right, hi + right - lo
+        columns.append(column)
+        right = hi
+        contours.extend(piece)
     return contours
+
+
+def _center(contours, count):
+    """整枚字形在所占格数内按墨迹包围盒居中。
+
+    原点在最后一格的起点，count 格覆盖 [-(count-1)*CELL, CELL]，故格心是
+    -(count-2)*CELL/2（2 格为 0，3 格为 -310）；advance 恒 620。
+    """
+    lo, hi = _extent(contours)
+    dx = int(round(-(count - 2) * CELL / 2.0 - (lo + hi) / 2.0))
+    return _shift(contours, dx)
 
 
 def _build_glyph(contours):
@@ -360,20 +406,21 @@ def rebuild_ligatures(font, family, weight):
     glyf = font["glyf"]
     chevron = _chevron_params(glyf)
     cross = _cross_params(glyf)
-    bar = _bar_params(glyf)
     report = {}
     for name, parts in GLYPH_PLAN.items():
-        contours = _layout(name, parts, chevron, cross, bar, split)
+        contours = _center(_layout(parts, chevron, cross, split), len(parts))
         glyph, lsb = _build_glyph(contours)
         _install(font, name, glyph, lsb)
-        report[name] = f"{glyph.numberOfContours}c/{len(glyph.coordinates)}p"
+        lo, hi = _extent(contours)
+        report[name] = f"{glyph.numberOfContours}c/{len(glyph.coordinates)}p w={hi - lo}"
     _fix_post_names(font)
     layout = _inject_calt_ligatures(font)
     font["maxp"].numGlyphs = len(font.getGlyphOrder())
     return {
         "family": family,
         "weight": weight,
-        "chevron": {k: round(v, 1) for k, v in chevron.items()},
+        "chevron": {k: (round(v, 1) if isinstance(v, float) else v)
+                    for k, v in chevron.items()},
         "glyphs": report,
         "calt": layout,
     }

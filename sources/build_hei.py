@@ -346,8 +346,8 @@ def _merge_weight(w):
         # 第 2.2 步: TUI 符号宽度/字形规范化——统一 1 列 advance、收敛超宽轮廓。
         # ✓ ✗ 等已由 Argon 原生提供, 这里只调度量与超宽图形, 不再从别的字体借字。
         # 第 2.3 步: 以 <> 为母版重画 8 枚连字（bar 族 5 + plus 族 3）, chevron 的
-        # 端面/臂厚/中缝逐档从同档 <> 归一化读出, 按三格排布重画；plus 族 3 枚同时
-        # 挂进 calt 三层链（type-6 链 → type-4 连字 → type-2 多形, 照搬 ss03）。
+        # 端面/臂厚/中缝逐档从同档 <> 归一化读出, 部件紧贴排布重画（不缩放、不摊格）；
+        # plus 族 3 枚同时挂进 calt 三层链（type-6 链 → type-4 连字 → type-2 多形）。
         # 两步都就地改这枚合并结果, 与 Merger 的产物共用同一次落盘；判据见
         # sources/normalize_glyphs.py 与 sources/ligature_chevron.py。
         normalize_glyphs.normalize_font(font, "hei", w)
