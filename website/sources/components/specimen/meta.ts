@@ -103,6 +103,11 @@ const MONASPACE_LIGATURES: LigatureItem[] = [
   { seq: "+>", label: "加号右尖括号" },
   { seq: "<+", label: "左尖括号加号" },
   { seq: "<+>", label: "加号双尖括号" },
+  { seq: "<>", label: "双尖括号" },
+  { seq: ">>", label: "双右尖括号" },
+  { seq: "<<", label: "双左尖括号" },
+  { seq: "<|", label: "左尖括号竖线" },
+  { seq: "<|>", label: "竖线双尖括号" },
 ]
 
 const HEI_LIGATURES = MONASPACE_LIGATURES
