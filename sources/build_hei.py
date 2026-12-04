@@ -406,7 +406,7 @@ from fontTools.designspaceLib import (
     DesignSpaceDocument, AxisDescriptor, SourceDescriptor)
 
 DESIGNSPACE = "MochuanHei.designspace"
-VER = "Version 1"
+VER = "Version 2"
 COPY = f"Copyright {2026} {PUBLISHER}."
 _AXIS = ("wght", "Weight", 100, 900, 400)
 _VF_NAMES = {100: "Thin", 300: "Light", 400: "Regular", 500: "Medium", 700: "Bold", 900: "Heavy"}

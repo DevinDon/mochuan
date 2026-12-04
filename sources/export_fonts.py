@@ -105,8 +105,8 @@ AXIS_NAMES = {
 WEIGHT_STYLES = [("Thin", 100), ("ExtraLight", 200), ("Light", 300), ("Regular", 400),
                  ("Medium", 500), ("SemiBold", 600), ("Bold", 700), ("ExtraBold", 800),
                  ("Heavy", 900)]
-VERSION = "Version 1"
-VERSION_NUM = "1"
+VERSION = "Version 2"
+VERSION_NUM = "2"
 # 前端子集固定为单档字重：可变子集里 75–82% 是 gvar，钉死一档能省一个数量级。
 SUBSET_WEIGHT = 400
 
