@@ -8,6 +8,9 @@
 字体文件的 head 表带 created/modified 时间戳（fontTools 每次 save 都刷新），
 与派生的 checkSumAdjustment 一起在算摘要前归零，否则幂等的原地重写会让指纹失效。
 指纹只决定"跳不跳"，不写进产物本身，所以不改变任何交付文件的字节内容。
+
+整批产出（如第 6 步交付 7 个文件）用一个戳覆盖多枚产物：out 传该批的代表产物，
+stamp 显式传戳的落盘位置（一般放 cache 目录，免得交付目录多出旁挂文件）。
 """
 import hashlib
 import os
@@ -79,17 +82,27 @@ def stamp_path(out):
     return Path(f"{out}.stamp")
 
 
-def is_fresh(out, inputs, sources, salt):
-    """产物与旁挂戳都在位，且戳记录的指纹等于当前指纹，才算可跳过。"""
+def _record_path(out, stamp):
+    """戳缺省旁挂在产物边上；整批产出的戳位置由调用方显式给出。"""
+    return Path(stamp) if stamp is not None else stamp_path(out)
+
+
+def is_fresh(out, inputs, sources, salt, stamp=None):
+    """产物与戳都在位，且戳记录的指纹等于当前指纹，才算可跳过。
+
+    批量产出时 out 传该批的代表产物、stamp 传戳的落盘位置；
+    整批产物是否齐全由调用方另行确认（单看戳判不出来）。
+    """
     out = Path(out)
-    record = stamp_path(out)
+    record = _record_path(out, stamp)
     if not out.exists() or not record.exists():
         return False
     return record.read_text(encoding="utf-8").strip() == fingerprint(inputs, sources, salt)
 
 
-def write_stamp(out, inputs, sources, salt):
+def write_stamp(out, inputs, sources, salt, stamp=None):
     """产物生成成功后落戳，记录当时的输入/源码指纹。"""
     out = Path(out)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    stamp_path(out).write_text(fingerprint(inputs, sources, salt) + "\n", encoding="utf-8")
+    record = _record_path(out, stamp)
+    record.parent.mkdir(parents=True, exist_ok=True)
+    record.write_text(fingerprint(inputs, sources, salt) + "\n", encoding="utf-8")

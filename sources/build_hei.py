@@ -96,6 +96,8 @@ if "--export-only" in sys.argv:
                         vendor="MCH", ligatures=_live,
                         ligature_features=LIG_FEATURES,
                         layout_features=LAYOUT_FEATURES)
+    # 强制重导后清掉整批导出戳：免得下次常规构建沿用旧戳、误把新产物当已导出。
+    Path(f"export-{SLUG}.stamp").unlink(missing_ok=True)
     sys.exit(0)
 
 from fontTools.ttLib import TTFont
@@ -359,13 +361,33 @@ log(f"[5] CJK coverage OK; family={chk['name'].getDebugName(1)} {time.time()-_st
 # 由这枚完整 VF 派生子集，写进 targets/mochuan-hei/，共 7 个文件（含 CSS 声明）：
 #   完整版  -> mochuan-hei.{ttf,otf,woff2}
 #   前端子集 -> mochuan-hei-subset.{ttf,otf,woff2}
+# 整批共用一个指纹戳：母版与导出源码/配置不变、且 7 个产物齐全才 skip。
+# 戳落在 cache 目录（旁挂交付目录会多出第 8 个文件，破坏「每族 7 个」约定）。
+# --export-only 在文件开头就 sys.exit，走不到这里，强制重导不受本守卫阻拦。
 import export_fonts
 _sample = sample_text()
 live = tuple(k for k, v in lig.items() if v)
 _step = time.time()
-export_fonts.export(MASTER_VF, FAMILY, SLUG, extra_text=_sample,
-                    family_cn=FAMILY_CN, publisher=PUBLISHER, styles=STYLES,
-                    vendor="MCH", ligatures=live,
-                    ligature_features=LIG_FEATURES,
-                    layout_features=LAYOUT_FEATURES)
-log(f"[6] export {SLUG} {time.time()-_step:.1f}s")
+_export_files = export_fonts.delivery_files(SLUG)
+_export_stamp = f"export-{SLUG}.stamp"
+# salt 收交付版本常量与所有影响产物内容的导出配置，改任一项都重导
+_export_salt = "\n".join((
+    export_fonts.VERSION, export_fonts.VERSION_NUM, str(export_fonts.SUBSET_WEIGHT),
+    export_fonts.SAMPLE_TEXT, _sample, LAYOUT_FEATURES,
+    repr(sorted(LIG_FEATURES.items())), repr(export_fonts.UNICODE_RANGES),
+))
+if (all(os.path.exists(p) for p in _export_files)
+        and cache_fingerprint.is_fresh(_export_files[0], [MASTER_VF],
+                                       [SELF, EXPORT_SRC], _export_salt,
+                                       stamp=_export_stamp)):
+    log(f"[6] export {SLUG} skip")
+else:
+    export_fonts.export(MASTER_VF, FAMILY, SLUG, extra_text=_sample,
+                        family_cn=FAMILY_CN, publisher=PUBLISHER, styles=STYLES,
+                        vendor="MCH", ligatures=live,
+                        ligature_features=LIG_FEATURES,
+                        layout_features=LAYOUT_FEATURES)
+    cache_fingerprint.write_stamp(_export_files[0], [MASTER_VF],
+                                  [SELF, EXPORT_SRC], _export_salt,
+                                  stamp=_export_stamp)
+    log(f"[6] export {SLUG} {time.time()-_step:.1f}s")

@@ -21,6 +21,7 @@ import os
 import subprocess
 import tempfile
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 
 from fontTools.ttLib import TTFont
@@ -35,6 +36,23 @@ FAMILY_TARGETS = {
     "MochuanHei": ("mochuan-hei", "mochuan-hei"),
     "MochuanSong": ("mochuan-song", "mochuan-song"),
 }
+
+
+def delivery_files(slug, outdir=None):
+    """返回一族 7 个交付文件的路径：完整 3 枚 + 子集 3 枚 + CSS 声明。
+
+    命名口径与 export() 内部一致（改动导出产物名时两处同步）；构建侧用它
+    做导出步的完整性检查与缓存指纹判定，不必自己拼文件名。
+    """
+    dir_name, base = FAMILY_TARGETS.get(slug, (slug.lower(), slug.lower()))
+    if outdir is None:
+        outdir = os.path.join(TARGETS, dir_name)
+    names = [f"{base}.{ext}" for ext in ("ttf", "otf", "woff2")]
+    names += [f"{base}-subset.{ext}" for ext in ("ttf", "otf", "woff2")]
+    names.append(f"{base}.css")
+    return [os.path.join(outdir, name) for name in names]
+
+
 # 站点样例字：构建时并入完整 VF 与前端子集的字集，防止网页示例文案被裁掉。
 # 直接随代码维护，不再单独存文件；编辑时保持与站点展示文案一致。
 SAMPLE_TEXT = r"""!"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\]^_`abcdefghijklmnopqrstuvwxyz{|}~
@@ -236,6 +254,31 @@ def _save_woff2(src_ttf, dst_woff2):
     f.save(dst_woff2)
 
 
+def _save_woff2_batch(jobs, log=print):
+    """把同一次导出的多枚 woff2 丢进线程池并行压缩。
+
+    brotli 压缩是 C 扩展、压缩期间释放 GIL，线程池即可吃满多核，不必上多进程。
+    并行度按 CPU 核数与批内产物数取小值，不写死线程数；压缩器与参数逐字未改，
+    产物与串行版本字节一致。计时口径仍是一枚 woff2 一行，另报整批墙钟。
+    """
+    if not jobs:
+        return
+    workers = min(os.cpu_count() or 1, len(jobs))
+
+    def compress(src, dst):
+        started = time.time()
+        _save_woff2(src, dst)
+        return os.path.basename(dst), time.time() - started
+
+    started = time.time()
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        futures = [pool.submit(compress, src, dst) for src, dst in jobs]
+        for future in futures:        # 按提交顺序取结果，日志行序稳定
+            name, elapsed = future.result()
+            log(f"[6] {name} {elapsed:.1f}s")
+    log(f"[6] woff2 parallel {workers} {time.time()-started:.1f}s")
+
+
 def run_subset(vf_path, dst_ttf, unicodes_path, layout_features=None,
                keep_names=False):
     features = layout_features or "calt,liga,ccmp,locl,dlig,rlig,clig"
@@ -342,9 +385,8 @@ def export(vf_path, family, slug, outdir=None, extra_text="",
     _step = time.time()
     font.save(vf_otf)            # OpenType（同轮廓，.otf 封装）
     log(f"[6] {os.path.basename(vf_otf)} {time.time()-_step:.1f}s")
-    _step = time.time()
-    _save_woff2(vf_ttf, vf_woff2)
-    log(f"[6] {os.path.basename(vf_woff2)} {time.time()-_step:.1f}s")
+    # woff2 攒进同一批并行压缩（见 _save_woff2_batch），位置挪到子集之后
+    woff2_jobs = [(vf_ttf, vf_woff2)]
     log(f"[export] VF  -> {vf_ttf} / {vf_otf} / {vf_woff2}")
 
     # ---------- 2) 前端子集（固定 400 单档） ----------
@@ -385,9 +427,12 @@ def export(vf_path, family, slug, outdir=None, extra_text="",
     _step = time.time()
     wf.save(web_otf)
     log(f"[6] {os.path.basename(web_otf)} {time.time()-_step:.1f}s")
-    _step = time.time()
-    _save_woff2(web_ttf, web_woff2)
-    log(f"[6] {os.path.basename(web_woff2)} {time.time()-_step:.1f}s")
+    woff2_jobs.append((web_ttf, web_woff2))
+
+    # ---------- 2.5) 两枚 woff2 并行压缩 ----------
+    # 完整版与子集的 woff2 互不依赖，凑一批并行；ttf/otf 仍按原顺序串行落盘，
+    # 不打乱 head/名表依赖。brotli 期间 GIL 释放，两线程即两核并行。
+    _save_woff2_batch(woff2_jobs, log)
 
     # ---------- 3) CSS 声明：全集优先，子集兜底 ----------
     feats = ligature_features or {"calt": 1, "liga": 1}
