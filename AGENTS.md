@@ -19,8 +19,12 @@
 │  ├─ assets/       站点图标 logo.svg
 │  ├─ targets/      站点构建产物（已 gitignore）
 │  └─ tsconfig.json 唯一 TS 配置
+├─ documents/       项目文档（均入库）
+│  ├─ design.md     设计与实现：上游来源、字重策略、两族构建流程、导出规则、缓存失效、验收判据
+│  ├─ changelog.md  变更记录与历史注记
+│  └─ questions.md  故障排查与编辑器配置手册
 ├─ LICENSE          唯一字体许可证（OFL 1.1 + 上游版权与保留字体名声明）
-└─ README.md        字体工程文档
+└─ README.md        项目介绍与上手（只放介绍、交付物、目录、常用命令、网页层验收、许可）
 ```
 
 ## 通用约定
@@ -39,7 +43,7 @@
 |---|---|
 | 依赖安装 | `uv venv .venv && uv pip install -p .venv/bin/python fonttools[woff] uharfbuzz otf2ttf brotli`（未固定版本，详见「Python 包管理」） |
 | 源文件检查 | `bash sources/build.sh check` |
-| 全量构建 | `bash sources/build.sh hei` / `song` / `all`（串行，内存上限 2 GiB） |
+| 全量构建 | `bash sources/build.sh hei` / `song` / `all`（`all` 两族并行、逐档步骤走进程池） |
 | 仅重导出 | `bash sources/build.sh export-hei` / `export-song`，可接可选位置母版参数 |
 | 端点细化 | `bash sources/build.sh refine-hei` / `refine-song` |
 | 交付验收 | `bash sources/build.sh verify` |
@@ -47,6 +51,7 @@
 
 - 交付物只放 `targets/<家族目录>`，每族 7 个文件；中间产物只在 `targets/cache/`。
 - `cache/` 不进站点产物、不对外提供 HTTP 路由；字体许可证在根 `LICENSE`，经 `/fonts/LICENSE` 读取。
+- 构建缓存由内容指纹自动失效：改 `assets/` 或 `sources/` 后重跑即重建，**不需要手工删 `targets/cache/`**。产物旁挂 `{out}.stamp` 记录输入与源码摘要；第 1.5 步的原地改写与 refine 路径不在守卫范围。
 - 交付版本常量 1 位于 sources/build_hei.py、sources/build_song.py、sources/export_fonts.py，改动须三处同步。
 - `assets/` 与 `sources/` 是构建输入，不可删；`targets/cache/` 可删后重建。
 
