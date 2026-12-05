@@ -94,8 +94,8 @@ AXIS_NAMES = {
 WEIGHT_STYLES = [("Thin", 100), ("ExtraLight", 200), ("Light", 300), ("Regular", 400),
                  ("Medium", 500), ("SemiBold", 600), ("Bold", 700), ("ExtraBold", 800),
                  ("Heavy", 900)]
-VERSION = "Version 1"
-VERSION_NUM = "1"
+VERSION = "Version 2"
+VERSION_NUM = "2"
 
 # 西文与符号的 Unicode 区间（按 OpenType/Unicode 区块）
 UNICODE_RANGES = [

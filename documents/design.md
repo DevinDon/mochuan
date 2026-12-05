@@ -328,8 +328,8 @@ vf, *_ = fontTools.varLib.build("MochuanHei.designspace")
 
 - family：`Mochuan Hei`，中文名：`墨川黑`；
 - PostScript 名：`MochuanHei-Regular`；
-- version：`Version 1`；
-- Unique ID：`Mochuan Hei; 1; MCH; MochuanHei-Regular`；
+- version：`Version 2`；
+- Unique ID：`Mochuan Hei; 2; MCH; MochuanHei-Regular`；
 - 九个 `fvar` 命名实例：Thin…Heavy；
 - `STAT` 表九个字重值；
 - OFL 描述、许可证 URL、`fsType=0`。
@@ -525,8 +525,8 @@ Monaspace 的 `liga` / `ss01–ss10` 全部保留，规则不改。
 family:      Mochuan Song
 中文名:       墨川宋
 PostScript:  MochuanSong-Regular
-version:     Version 1
-Unique ID:   Mochuan Song; 1; MCS; MochuanSong-Regular
+version:     Version 2
+Unique ID:   Mochuan Song; 2; MCS; MochuanSong-Regular
 vendor:      MCS
 ```
 
@@ -592,19 +592,19 @@ CSS 文件里只声明一条 `@font-face`（`font-weight: 100 900`、`font-displ
 
 ### 5.3 版本与 Unique ID
 
-当前交付版本为 **1**，Unique ID 形如：
+当前交付版本为 **2**，Unique ID 形如：
 
 ```text
-Mochuan Hei; 1; MCH; MochuanHei-Regular
-Mochuan Song; 1; MCS; MochuanSong-Regular
+Mochuan Hei; 2; MCH; MochuanHei-Regular
+Mochuan Song; 2; MCS; MochuanSong-Regular
 ```
 
 版本号出现在三处，升版本时必须同步：
 
-1. `sources/build_hei.py` 的 `VER = "Version 1"`；
-2. `sources/build_song.py` 的 `VER = "Version 1"`；
-3. `sources/export_fonts.py` 的 `VERSION = "Version 1"` 与
-   `VERSION_NUM = "1"`。
+1. `sources/build_hei.py` 的 `VER = "Version 2"`；
+2. `sources/build_song.py` 的 `VER = "Version 2"`；
+3. `sources/export_fonts.py` 的 `VERSION = "Version 2"` 与
+   `VERSION_NUM = "2"`。
 
 只想改交付物名称/版本、不动轮廓时，改完后跑：
 
