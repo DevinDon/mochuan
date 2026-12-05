@@ -8,6 +8,7 @@ on:
       - 'sources/**'
       - 'assets/**'
       - 'website/**'
+      - 'e2e/**'
       - '.github/workflows/**'
 
 permissions:
@@ -42,6 +43,7 @@ jobs:
               - 'assets/**'
             site:
               - 'website/**'
+              - 'e2e/**'
 
   fonts:
     needs: detect
