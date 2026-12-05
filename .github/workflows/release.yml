@@ -118,27 +118,37 @@ jobs:
           cp font-artifacts/mochuan-song/* targets/mochuan-song/
 
       - name: Fetch fonts from latest release
+        id: fetch
         if: needs.detect.outputs.fonts != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          LATEST_TAG=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName 2>/dev/null || true)
+          if [ -z "$LATEST_TAG" ]; then
+            echo "仓库尚无任何 Release，跳过字体下载与字体校验。"
+            echo "skipped=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           mkdir -p targets/mochuan-hei targets/mochuan-song
-          if ! gh release download latest --repo "$GITHUB_REPOSITORY" \
-            --pattern 'mochuan-*.woff2' --dir release-assets --clobber; then
-            echo "::error::未找到可用字体产物：fonts job 未运行且仓库尚无 latest Release。请先推送一次改动 sources/ 或 assets/ 的提交以构建并发布字体。"
+          if ! gh release download "$LATEST_TAG" --repo "$GITHUB_REPOSITORY" \
+            --pattern 'mochuan-hei.woff2' --pattern 'mochuan-song.woff2' \
+            --dir release-assets --clobber; then
+            echo "::error::未找到可用字体产物：fonts job 未运行且 Release $LATEST_TAG 无 mochuan-hei.woff2 / mochuan-song.woff2。请先推送一次改动 sources/ 或 assets/ 的提交以构建并发布字体。"
             exit 1
           fi
-          cp release-assets/mochuan-hei*.woff2 targets/mochuan-hei/
-          cp release-assets/mochuan-song*.woff2 targets/mochuan-song/
+          cp release-assets/mochuan-hei.woff2 targets/mochuan-hei/
+          cp release-assets/mochuan-song.woff2 targets/mochuan-song/
 
+      # 字体本次已构建则必有产物、必校验；未构建时仅在 fetch 未因「仓库无任何 Release」跳过时才校验。
       - name: Validate staged fonts
+        if: needs.detect.outputs.fonts == 'true' || steps.fetch.outputs.skipped != 'true'
         run: |
           hei_count=$(find targets/mochuan-hei -name '*.woff2' -type f | wc -l)
           song_count=$(find targets/mochuan-song -name '*.woff2' -type f | wc -l)
-          if [ "$hei_count" -eq 2 ] && [ "$song_count" -eq 2 ]; then
+          if [ "$hei_count" -eq 1 ] && [ "$song_count" -eq 1 ]; then
             echo "Fonts ready: hei=$hei_count song=$song_count"
           else
-            echo "::error::字体产物不完整：hei=$hei_count song=$song_count（每族应有 2 个 woff2）"
+            echo "::error::字体产物不完整：hei=$hei_count song=$song_count（每族应有 1 个 woff2）"
             exit 1
           fi
 
@@ -226,18 +236,21 @@ jobs:
           } > release-notes.txt
           cat release-notes.txt
 
-      - name: Publish latest Release
+      - name: Publish versioned Release
         if: needs.detect.outputs.fonts == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           FONT_VERSION: ${{ needs.fonts.outputs.font_version }}
         run: |
-          if gh release view latest > /dev/null 2>&1; then
-            gh release edit latest --title "版本 $FONT_VERSION" --notes "$(cat release-notes.txt)"
-            gh release upload latest release-assets/* --clobber
-          else
-            gh release create latest release-assets/* --title "版本 $FONT_VERSION" --notes-file release-notes.txt
+          TAG="version-$FONT_VERSION"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            MESSAGE="本次未发布字体：版本 $FONT_VERSION 已存在"
+            echo "$MESSAGE"
+            echo "$MESSAGE" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
           fi
+          gh release create "$TAG" release-assets/* --title "版本 $FONT_VERSION" --notes-file release-notes.txt
+          gh release edit "$TAG" --latest
 
       - uses: actions/upload-pages-artifact@v3
         with:
