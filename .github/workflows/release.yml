@@ -131,13 +131,20 @@ jobs:
           fi
           mkdir -p targets/mochuan-hei targets/mochuan-song
           if ! gh release download "$LATEST_TAG" --repo "$GITHUB_REPOSITORY" \
-            --pattern 'mochuan-hei.woff2' --pattern 'mochuan-song.woff2' \
+            --pattern 'mochuan-hei-*.zip' --pattern 'mochuan-song-*.zip' \
             --dir release-assets --clobber; then
-            echo "::error::未找到可用字体产物：fonts job 未运行且 Release $LATEST_TAG 无 mochuan-hei.woff2 / mochuan-song.woff2。请先推送一次改动 sources/ 或 assets/ 的提交以构建并发布字体。"
+            echo "::error::未找到可用字体产物：fonts job 未运行且 Release $LATEST_TAG 不含 mochuan-hei-<版本>.zip / mochuan-song-<版本>.zip。请先推送一次改动 sources/ 或 assets/ 的提交以构建并发布字体。"
             exit 1
           fi
-          cp release-assets/mochuan-hei.woff2 targets/mochuan-hei/
-          cp release-assets/mochuan-song.woff2 targets/mochuan-song/
+          # 每个 Release 每族只有一个字体包，从中只取该族 woff2 落盘
+          for family in mochuan-hei mochuan-song; do
+            zip_count=$(ls -1 "release-assets/$family"-*.zip 2>/dev/null | wc -l)
+            if [ "$zip_count" -ne 1 ]; then
+              echo "::error::Release $LATEST_TAG 中 $family 的字体包数量为 $zip_count（应为 1）"
+              exit 1
+            fi
+            unzip -o -j release-assets/"$family"-*.zip "$family.woff2" -d "targets/$family"
+          done
 
       # 字体本次已构建则必有产物、必校验；未构建时仅在 fetch 未因「仓库无任何 Release」跳过时才校验。
       - name: Validate staged fonts
@@ -208,11 +215,17 @@ jobs:
 
       - name: Prepare release assets
         if: needs.detect.outputs.fonts == 'true'
+        env:
+          FONT_VERSION: ${{ needs.fonts.outputs.font_version }}
         run: |
           mkdir -p release-assets
-          cp targets/mochuan-hei/* release-assets/
-          cp targets/mochuan-song/* release-assets/
-          cp LICENSE release-assets/LICENSE.txt
+          for family in mochuan-hei mochuan-song; do
+            # 每族一个包：该族 4 个交付文件 + 根 LICENSE（-j 摊平路径）；woff2 已压，按 store 入库
+            zip -j -n .woff2 "release-assets/$family-${FONT_VERSION}.zip" targets/$family/* LICENSE
+          done
+          for zip_file in release-assets/*.zip; do
+            unzip -l "$zip_file"
+          done
 
       - name: Generate Release notes
         if: needs.detect.outputs.fonts == 'true'
@@ -224,12 +237,11 @@ jobs:
             echo ""
             echo "## 交付物"
             for family in mochuan-hei mochuan-song; do
-              echo "- $family："
-              for file in targets/$family/*; do
-                echo "  - $(basename "$file")"
-              done
+              echo "### $family-$FONT_VERSION.zip"
+              unzip -Z1 "release-assets/$family-$FONT_VERSION.zip" | sed 's/^/- /'
             done
-            echo "- LICENSE.txt（SIL Open Font License 1.1）"
+            echo ""
+            echo "字体以 SIL Open Font License 1.1 发布，许可证全文随包内 LICENSE 提供。"
             echo ""
             echo "## 变更日志"
             git log --oneline -20 -- sources/ assets/ LICENSE
