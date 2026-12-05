@@ -316,9 +316,10 @@ jobs:
           path: website/targets
 
   # 站点链路 2/2：只做部署，构建成功才执行。
+  # always() 不可省：字体 job 被跳过时 pipeline 仍要能动，缺它本 job 会随上游跳过而一起跳过。
   site-deploy:
     needs: site-build
-    if: needs.site-build.result == 'success' && github.ref == 'refs/heads/main'
+    if: always() && needs.site-build.result == 'success' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
