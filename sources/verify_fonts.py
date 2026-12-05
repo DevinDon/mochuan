@@ -17,8 +17,7 @@ import normalize_glyphs
 
 ROOT = Path(__file__).resolve().parent.parent
 TARGETS = ROOT / "targets"
-DELIVERABLE_SUFFIXES = (".ttf", ".otf", ".woff2",
-                        "-subset.ttf", "-subset.otf", "-subset.woff2", ".css")
+DELIVERABLE_SUFFIXES = (".ttf", ".otf", ".woff2", ".css")
 
 
 def target_file(slug, suffix):
@@ -26,12 +25,14 @@ def target_file(slug, suffix):
     return TARGETS / dir_name / f"{base}{suffix}"
 
 
+# web 取交付给网页的完整 VF（原 400 单档静态子集已下线），字集覆盖与连字
+# 校验都落在这枚交付文件上，判据强度与旧子集用例一致。
 CASES = [
     {
         "name": "Mochuan Hei",
         "slug": "MochuanHei",
         "master": ROOT / "targets" / "cache" / "hei" / "MochuanHei-master.ttf",
-        "web": target_file("MochuanHei", "-subset.ttf"),
+        "web": target_file("MochuanHei", ".ttf"),
         "cell": normalize_glyphs.HEI_CELL,
         "styles": 9,
         # 黑体与宋体同源 Monaspace 家族，编程连字都在 liga + ss01-ss10；
@@ -46,7 +47,7 @@ CASES = [
         "name": "Mochuan Song",
         "slug": "MochuanSong",
         "master": ROOT / "targets" / "cache" / "song" / "MochuanSong-master.ttf",
-        "web": target_file("MochuanSong", "-subset.ttf"),
+        "web": target_file("MochuanSong", ".ttf"),
         "cell": normalize_glyphs.SONG_CELL,
         "styles": 9,
         "ligatures": ("->", "=>", "==", "!=", "<=", ">=", "::", "...",
@@ -69,16 +70,6 @@ def check_axis(font, path, errors):
     got = (axis.minValue, axis.maxValue, axis.defaultValue)
     if got != (100, 900, 400):
         errors.append(f"{path}: 字重轴 {got}，期望 (100, 900, 400)")
-
-
-def check_static_subset(font, path, errors):
-    """Web 子集应固定为 400 单档静态字体，不能带可变轴。"""
-    if "fvar" in font or "gvar" in font:
-        errors.append(f"{path}: 前端子集应为静态字体，但仍有可变表")
-    weight = font["OS/2"].usWeightClass if "OS/2" in font else None
-    print(f"   子集字重   static {weight}")
-    if weight != export_fonts.SUBSET_WEIGHT:
-        errors.append(f"{path}: 子集字重 {weight}，期望 {export_fonts.SUBSET_WEIGHT}")
 
 
 def check_coverage(font, path, chars, label, errors):
@@ -164,7 +155,7 @@ def check_case(case, errors):
 
     if web.exists():
         font = TTFont(web)
-        check_static_subset(font, web, errors)
+        print(f"   交付       {web.name}  glyphs={font['maxp'].numGlyphs}")
         check_coverage(font, web, export_fonts.gb2312_level1_chars(),
                        "GB2312 一级", errors)
         check_specials(font, web, case["cell"], errors)
@@ -182,7 +173,7 @@ def check_case(case, errors):
         if not path.exists() or path.stat().st_size == 0:
             errors.append(f"交付文件缺失或为空: {path}")
 
-    # targets/<家族目录> 只应恰好有这 7 个交付文件，不放许可证或中间产物。
+    # targets/<家族目录> 只应恰好有这 4 个交付文件，不放许可证或中间产物。
     if web.parent.exists():
         extra = sorted(p.name for p in web.parent.iterdir()
                        if p.is_file() and p.name not in expected)

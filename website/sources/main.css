@@ -7,18 +7,17 @@
 /* 展示哪一款、连字开没开：根节点不再挂全局自定义属性，各节默认取
    .font-mochuan 的缺省值，对照（compare）节自持字体与字重。 */
 .font-mochuan {
-  font-family: var(--specimen-font, "Mochuan Hei", "Mochuan Hei Subset"), ui-monospace,
-    SFMono-Regular, Menlo, monospace;
+  font-family: var(--specimen-font, "Mochuan Hei"), ui-monospace, SFMono-Regular, Menlo,
+    monospace;
   font-feature-settings: var(--specimen-features, "calt" 1, "liga" 1);
 }
 
 /* 固定字族：界面/正文用黑体，标题/题签用宋体，不随样张切换漂移。 */
 .font-hei {
-  font-family: "Mochuan Hei", "Mochuan Hei Subset", ui-monospace, SFMono-Regular, Menlo,
-    monospace;
+  font-family: "Mochuan Hei", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 .font-song {
-  font-family: "Mochuan Song", "Mochuan Song Subset", "Songti SC", serif;
+  font-family: "Mochuan Song", "Songti SC", serif;
 }
 
 /* 连字带：缓慢横向滚动，尊重系统减弱动效设置 */
@@ -107,8 +106,8 @@ body::before {
 
 body {
   margin: 0;
-  font-family: "Mochuan Hei", "Mochuan Hei Subset", system-ui, -apple-system, "Segoe UI",
-    Roboto, "Helvetica Neue", sans-serif;
+  font-family: "Mochuan Hei", system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", sans-serif;
   background-color: hsl(var(--background));
   color: hsl(var(--foreground));
   -webkit-font-smoothing: antialiased;

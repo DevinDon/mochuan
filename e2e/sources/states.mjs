@@ -11,7 +11,8 @@ const baselines = []
 {
   const ctx = await browser.newContext({ viewport: { width: 1200, height: 900 } })
   const page = await ctx.newPage()
-  await page.route("**/mochuan-hei-subset.woff2", async (route) => {
+  // 每族只交付一枚完整 woff2，慢网场景拦的就是它本身
+  await page.route("**/mochuan-hei.woff2", async (route) => {
     await new Promise((r) => setTimeout(r, 4000))
     await route.continue()
   })
@@ -29,35 +30,51 @@ const baselines = []
   await ctx.close()
 }
 
-// 1b) 完整字体延迟：确认加载期间任意字重先由子集顶上
+// 1b) 完整字体延迟：加载期间整页回落系统等宽字体，到位后切换为 Mochuan Hei
 {
   const ctx = await browser.newContext({ viewport: { width: 1200, height: 900 } })
   const page = await ctx.newPage()
+  const woff2Requests = []
+  page.on("request", (r) => {
+    if (/\.woff2?($|\?)/.test(r.url())) woff2Requests.push(r.url())
+  })
   await page.route("**/mochuan-hei.woff2", async (route) => {
     await new Promise((r) => setTimeout(r, 4000))
     await route.continue()
   })
   await page.goto(URL, { waitUntil: "domcontentloaded" })
   await page.waitForTimeout(1200)
-  const m = await page.evaluate(() => {
-    const width = (font) => {
-      const c = document.createElement("canvas")
-      const x = c.getContext("2d")
-      x.font = font
-      return x.measureText("永AaGg").width
-    }
-    return {
-      fullReady: document.fonts.check('16px "Mochuan Hei"'),
-      stack700: width('700 96px "Mochuan Hei", "Mochuan Hei Subset", monospace'),
-      subset700: width('700 96px "Mochuan Hei Subset", monospace'),
-      system700: width('700 96px monospace'),
-    }
-  })
+  const measure = () =>
+    page.evaluate(() => {
+      const width = (font) => {
+        const c = document.createElement("canvas")
+        const x = c.getContext("2d")
+        x.font = font
+        return x.measureText("永AaGg").width
+      }
+      return {
+        fullReady: document.fonts.check('700 96px "Mochuan Hei"', "永AaGg"),
+        stack: width('700 96px "Mochuan Hei", monospace'),
+        system: width('700 96px monospace'),
+      }
+    })
+  const during = await measure()
+  await page.waitForFunction(
+    () => /已加载/.test(document.querySelector("section [aria-live='polite']")?.textContent || ""),
+    null,
+    { timeout: 30000 },
+  )
+  const after = await measure()
+  const noSubsetAsset = woff2Requests.every((url) => !/subset/.test(url))
   const ok =
-    m.fullReady === false &&
-    Math.abs(m.stack700 - m.subset700) < 0.5 &&
-    Math.abs(m.stack700 - m.system700) > 0.5
-  console.log(JSON.stringify({ case: "subset-fallback", ok, ...m }, null, 2))
+    during.fullReady === false &&
+    Math.abs(during.stack - during.system) < 0.5 &&
+    after.fullReady === true &&
+    Math.abs(after.stack - after.system) > 0.5 &&
+    noSubsetAsset
+  console.log(
+    JSON.stringify({ case: "full-font-late", ok, during, after, woff2Requests, noSubsetAsset }, null, 2),
+  )
   await ctx.close()
 }
 

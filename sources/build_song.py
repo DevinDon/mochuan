@@ -3,7 +3,7 @@
 #   Monaspace Xenon 静态 OTF (CFF, uPM 2000) -> 转 TTF, 缩放到 uPM 1000
 #   Noto Serif SC VF -> 9 个静态母版 (100-900，100 复用 200 轮廓)
 #   Merger 合并 (Monaspace 在前保住 calt/ss 的字形引用, 思源在后)
-#   designspace -> varLib.build 重建 VF -> 改名/许可 -> 验证 -> 出 web 子集
+#   designspace -> varLib.build 重建 VF -> 改名/许可 -> 验证 -> 导出交付物
 import os, sys, time
 from pathlib import Path
 
@@ -84,18 +84,17 @@ if "--check" in sys.argv:
     print(f"output:    {ROOT / 'targets' / 'mochuan-song'}")
     raise SystemExit(0)
 
-# --export-only [vfPath]：跳过合成，仅用已有母体重出 7 个交付物。
+# --export-only [vfPath]：跳过合成，仅用已有母体重出 4 个交付物。
 if "--export-only" in sys.argv:
     import export_fonts
     _i = sys.argv.index("--export-only")
     _vf = _resolve_master(sys.argv[_i + 1] if _i + 1 < len(sys.argv) else MASTER_VF)
     _live = export_fonts.verify_ligatures(_vf, LIG_SEQS, LIG_FEATURES)
     _live = tuple(k for k, v in _live.items() if v)
-    export_fonts.export(_vf, FAMILY, SLUG, extra_text=_sample_text(),
+    export_fonts.export(_vf, FAMILY, SLUG,
                         family_cn=FAMILY_CN, publisher=PUBLISHER,
                         styles=STYLES, vendor="MCS", ligatures=_live,
-                        ligature_features=LIG_FEATURES,
-                        layout_features=LAYOUT_FEATURES)
+                        ligature_features=LIG_FEATURES)
     # 强制重导后清掉整批导出戳：免得下次常规构建沿用旧戳、误把新产物当已导出。
     Path(f"export-{SLUG}.stamp").unlink(missing_ok=True)
     sys.exit(0)
@@ -377,7 +376,7 @@ _run_per_weight("2.5", _subset_weight, WEIGHTS)
 from fontTools.designspaceLib import DesignSpaceDocument, AxisDescriptor, SourceDescriptor
 
 DESIGNSPACE = "MochuanSong.designspace"
-VER = "Version 2"
+VER = "Version 3"
 COPY = f"Copyright {2026} {PUBLISHER}."
 _AXIS = ("wght", "Weight", 100, 900, 400)
 _VF_INPUTS = [f"SongMergedFull-{w}.ttf" for w in WEIGHTS]
@@ -434,11 +433,10 @@ for ch in "永和九年墨川宋":
 log(f"[5] CJK coverage OK; family={chk['name'].getDebugName(1)} {time.time()-_step:.1f}s")
 
 # ---------- 第 6 步: 导出前端交付物 ----------
-# 写进 targets/mochuan-song/，共 7 个文件（含 CSS 声明）：
-#   完整版  -> mochuan-song.{ttf,otf,woff2}
-#   前端子集 -> mochuan-song-subset.{ttf,otf,woff2}
-# 整批共用一个指纹戳：母版与导出源码/配置不变、且 7 个产物齐全才 skip。
-# 戳落在 cache 目录（旁挂交付目录会多出第 8 个文件，破坏「每族 7 个」约定）。
+# 由完整 VF 直接导出，写进 targets/mochuan-song/，共 4 个文件（含 CSS 声明）：
+#   mochuan-song.{ttf,otf,woff2} + mochuan-song.css
+# 整批共用一个指纹戳：母版与导出源码/配置不变、且 4 个产物齐全才 skip。
+# 戳落在 cache 目录（旁挂交付目录会多出第 5 个文件，破坏「每族 4 个」约定）。
 # --export-only 在文件开头就 sys.exit，走不到这里，强制重导不受本守卫阻拦。
 live = tuple(k for k, v in lig.items() if v)
 _step = time.time()
@@ -447,18 +445,17 @@ _export_files = export_fonts.delivery_files(SLUG)
 # 与 refine-song 精修路径同一处定义，两边写出的戳必然同口径。
 (_export_inputs, _export_sources,
  _export_salt, _export_stamp) = export_fonts.export_fingerprint(
-    SLUG, MASTER_VF, LAYOUT_FEATURES, LIG_FEATURES, _sample_text())
+    SLUG, MASTER_VF, LIG_FEATURES)
 if (all(os.path.exists(p) for p in _export_files)
         and cache_fingerprint.is_fresh(_export_files[0], _export_inputs,
                                        _export_sources, _export_salt,
                                        stamp=_export_stamp)):
     log(f"[6] export {SLUG} skip")
 else:
-    export_fonts.export(MASTER_VF, FAMILY, SLUG, extra_text=_sample_text(),
+    export_fonts.export(MASTER_VF, FAMILY, SLUG,
                         family_cn=FAMILY_CN, publisher=PUBLISHER,
                         styles=STYLES, vendor="MCS", ligatures=live,
-                        ligature_features=LIG_FEATURES,
-                        layout_features=LAYOUT_FEATURES)
+                        ligature_features=LIG_FEATURES)
     cache_fingerprint.write_stamp(_export_files[0], _export_inputs,
                                   _export_sources, _export_salt,
                                   stamp=_export_stamp)

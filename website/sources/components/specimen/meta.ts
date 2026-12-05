@@ -15,7 +15,7 @@ export interface LigatureItem {
 }
 
 export interface Deliverable {
-  group: "完整可变字体" | "前端子集" | "用法示例 CSS"
+  group: "完整可变字体" | "用法示例 CSS"
   fmt: "TTF" | "OTF" | "WOFF2" | "CSS"
   file: string
   /** 相对站点文档的下载路径，例如 fonts/mochuan-hei/mochuan-hei.otf。 */
@@ -26,8 +26,6 @@ export interface Deliverable {
 export interface FamilyMeta {
   key: FamilyKey
   family: string
-  /** 子集以独立族名注册，排在完整 VF 后面作为加载期间的后备。 */
-  subsetFamily: string
   cn: string
   slug: string
   /** targets 下的交付目录与文件名主干（全小写，例如 mochuan-hei）。 */
@@ -75,10 +73,7 @@ const deliverables = (dir: string): Deliverable[] => {
     item("完整可变字体", "TTF", `${dir}.ttf`, "6763 字，桌面安装即用"),
     item("完整可变字体", "OTF", `${dir}.otf`, "OpenType 封装"),
     item("完整可变字体", "WOFF2", `${dir}.woff2`, "网页全量加载"),
-    item("前端子集", "TTF", `${dir}-subset.ttf`, "3755 字 + 西文 + 符号，固定 400"),
-    item("前端子集", "OTF", `${dir}-subset.otf`, "OpenType 封装，固定 400"),
-    item("前端子集", "WOFF2", `${dir}-subset.woff2`, "本站完整字体加载期间兜底"),
-    item("用法示例 CSS", "CSS", `${dir}.css`, "font-face 用法示例，全集优先子集兜底"),
+    item("用法示例 CSS", "CSS", `${dir}.css`, "单条 @font-face 用法示例"),
   ]
 }
 
@@ -117,7 +112,6 @@ export const FAMILIES: Record<FamilyKey, FamilyMeta> = {
   hei: {
     key: "hei",
     family: "Mochuan Hei",
-    subsetFamily: "Mochuan Hei Subset",
     cn: "墨川黑",
     slug: "MochuanHei",
     dir: "mochuan-hei",
@@ -149,7 +143,7 @@ export const FAMILIES: Record<FamilyKey, FamilyMeta> = {
     specs: [
       ["字重轴", "100 - 900 / 默认 400"],
       ["度量", "unitsPerEm 1000 / 等宽栅格"],
-      ["中文", "完整版 GB2312 一二级 6763 字；网页子集一级 3755 字，单档轮廓兜底所有字重"],
+      ["中文", "GB2312 一二级 6763 字，完整 VF 直供"],
       ["西文", "拉丁 / 希腊 / 西里尔 / 全档 100-900"],
       ["连字", "liga + ss01-ss10（Monaspace）"],
       ["许可证", "SIL Open Font License 1.1"],
@@ -160,7 +154,7 @@ export const FAMILIES: Record<FamilyKey, FamilyMeta> = {
       ["静态合并", "同字重的思源与 Argon 逐一合并，Argon 覆盖全部西文与符号码位，✓ ✗ 等符号同源于 Argon，中文保留思源骨架。"],
       ["保留连字", "合并时只保留 Argon 的布局表，liga 与 ss01-ss10 的连字、calt 的字形修补原样继承。"],
       ["重建可变", "以六档合并母版编写 designspace，用 varLib 重建 100-900 连续字重轴，产出唯一一枚完整可变字体。"],
-      ["前端子集", "由这枚完整 VF 派生，钉到 400 单档，覆盖常用中文 + 拉丁/希腊/西里尔 + 常见符号，下载期间顶住全部字重，各出 ttf / otf / woff2。"],
+      ["导出交付", "由这枚完整 VF 直接导出 ttf / otf / woff2 与用法示例 CSS，四件一套；不再派生固定档子集，加载期回落系统字体。"],
     ],
     deliverables: deliverables("mochuan-hei"),
     provenance:
@@ -169,7 +163,6 @@ export const FAMILIES: Record<FamilyKey, FamilyMeta> = {
   song: {
     key: "song",
     family: "Mochuan Song",
-    subsetFamily: "Mochuan Song Subset",
     cn: "墨川宋",
     slug: "MochuanSong",
     dir: "mochuan-song",
@@ -201,7 +194,7 @@ export const FAMILIES: Record<FamilyKey, FamilyMeta> = {
     specs: [
       ["字重轴", "100 - 900 / 默认 400"],
       ["度量", "unitsPerEm 1000 / 等宽栅格"],
-      ["中文", "完整版 GB2312 一二级 6763 字；网页子集一级 3755 字，单档轮廓兜底所有字重"],
+      ["中文", "GB2312 一二级 6763 字，完整 VF 直供"],
       ["西文", "拉丁 / 希腊 / 西里尔 / 全档 100-900"],
       ["连字", "liga + ss01-ss10（Monaspace）"],
       ["许可证", "SIL Open Font License 1.1"],
@@ -212,7 +205,7 @@ export const FAMILIES: Record<FamilyKey, FamilyMeta> = {
       ["静态合并", "同字重的宋体与 Xenon 逐一合并，Xenon 覆盖全部西文与符号码位，中文保留宋体骨架。"],
       ["保留连字", "合并时只保留 Xenon 的布局表，liga 与 ss01-ss10 的连字、calt 的字形修补原样继承。"],
       ["重建可变", "以九档合并母版编写 designspace，用 varLib 重建 100-900 连续字重轴，产出唯一一枚完整可变字体。"],
-      ["前端子集", "由这枚完整 VF 派生，钉到 400 单档，覆盖常用中文 + 拉丁/希腊/西里尔 + 常见符号，下载期间顶住全部字重，各出 ttf / otf / woff2。"],
+      ["导出交付", "由这枚完整 VF 直接导出 ttf / otf / woff2 与用法示例 CSS，四件一套；不再派生固定档子集，加载期回落系统字体。"],
     ],
     deliverables: deliverables("mochuan-song"),
     provenance:

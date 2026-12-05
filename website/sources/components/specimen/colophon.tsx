@@ -3,7 +3,7 @@ import { FAMILIES, type FamilyMeta } from "@/components/specimen/meta"
 import { SectionHead } from "@/components/specimen/section-head"
 import { assetUrl, releaseUrl } from "@/functions"
 
-const GROUPS = ["完整可变字体", "前端子集", "用法示例 CSS"] as const
+const GROUPS = ["完整可变字体", "用法示例 CSS"] as const
 
 interface Props {
   family?: FamilyMeta
@@ -21,15 +21,9 @@ export const Colophon = ({ family = FAMILIES.hei }: Props) => {
   font-weight: 100 900;
   font-display: swap;
 }
-@font-face {
-  font-family: "${family.subsetFamily}";
-  src: url("./fonts/${family.dir}/${family.dir}-subset.woff2") format("woff2");
-  font-weight: 100 900;            /* 单档轮廓，加载期间顶住所有字重 */
-  font-display: swap;
-}
 
 .mochuan {
-  font-family: "${family.family}", "${family.subsetFamily}", monospace;
+  font-family: "${family.family}", monospace;
   font-feature-settings: ${features};
 }`
 
@@ -47,7 +41,7 @@ export const Colophon = ({ family = FAMILIES.hei }: Props) => {
     <section id="download" className="py-16 md:py-24">
       <SectionHead
         title="来历与交付"
-        note="一枚完整可变字体，一个 400 固定档网页子集，共 7 个文件。"
+        note="一枚完整可变字体，配 ttf / otf / woff2 与用法示例 CSS，共 4 个文件。"
       />
 
       <div className="grid gap-12 lg:grid-cols-[1.15fr_1fr] lg:gap-16">
@@ -123,8 +117,8 @@ export const Colophon = ({ family = FAMILIES.hei }: Props) => {
           <code className="font-mochuan">{css}</code>
         </pre>
         <p className="mt-2 font-hei text-[11px] leading-5 text-muted-foreground">
-          完整 VF 适合桌面安装与本地项目；网页端把它排在字体栈第一位，后面接体积更小的
-          Web 子集：完整字体下载期间由子集先顶住任意字重，到位后再换成
+          完整 VF 适合桌面安装与本地项目；网页端直接加载 woff2，下载期间回落系统等宽字体，
+          到位后换成
           {" "}
           {family.wghtMin} - {family.wghtMax} 的真实字重。
         </p>

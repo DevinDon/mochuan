@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { FAMILIES, type FamilyMeta } from "@/components/specimen/meta"
+import type { FamilyMeta } from "@/components/specimen/meta"
 import { assetCandidates } from "@/functions"
 
 type Phase = "checking" | "ready" | "fallback" | "mismatch"
@@ -74,48 +74,6 @@ const resourceBytes = (match: (name: string) => boolean): number | null => {
   return best > 0 ? best : null
 }
 
-const injectedFaces = new Map<string, FontFace>()
-const pendingFaces = new Map<string, Promise<boolean>>()
-
-/** CSS 里的相对路径若仍被预览代理吃掉，就直接按可选地址注册一份 FontFace 兜底。 */
-const installFontFace = (family: FamilyMeta): Promise<boolean> => {
-  const cached = injectedFaces.get(family.slug)
-  if (cached) {
-    return cached
-      .load()
-      .then(() => true)
-      .catch(() => false)
-  }
-  const pending = pendingFaces.get(family.slug)
-  if (pending) return pending
-
-  const task = (async () => {
-    if (typeof FontFace === "undefined") return false
-    for (const url of assetCandidates(
-      `fonts/${family.dir}/${family.dir}-subset.woff2`,
-    )) {
-      const face = new FontFace(family.subsetFamily, `url("${url}")`, {
-        style: "normal",
-        weight: "400",
-        display: "swap",
-      })
-      try {
-        await withTimeout(face.load(), 20000)
-        document.fonts.add(face)
-        injectedFaces.set(family.slug, face)
-        return true
-      } catch {
-        /* 这个地址不行，换下一个候选 */
-      }
-    }
-    return false
-  })()
-
-  pendingFaces.set(family.slug, task)
-  void task.finally(() => pendingFaces.delete(family.slug))
-  return task
-}
-
 export const FontStatus = ({ family, fallback, onFallback }: Props) => {
   const [nonce, setNonce] = useState(0)
 
@@ -141,13 +99,11 @@ const FontStatusCard = ({ family, fallback, onFallback, onRecheck }: CardProps) 
   const [bytes, setBytes] = useState<number | null>(null)
   const [elapsed, setElapsed] = useState<number | null>(null)
   const [fileNote, setFileNote] = useState<string | null>(null)
-  const [fullReady, setFullReady] = useState(false)
-  const [fullBytes, setFullBytes] = useState<number | null>(null)
 
   useEffect(() => {
     let cancelled = false
     const started = performance.now()
-    const path = `fonts/${family.dir}/${family.dir}-subset.woff2`
+    const path = `fonts/${family.dir}/${family.dir}.woff2`
     const candidates = assetCandidates(path)
 
     // 文件本身能不能取到：只做 HEAD，不影响真正加载。多个候选地址逐个试，
@@ -185,49 +141,22 @@ const FontStatusCard = ({ family, fallback, onFallback, onRecheck }: CardProps) 
         return
       }
 
-      // 完整 VF 先注册在字体栈前面，一直在后台下载；等它到位再切标题。
-      void withTimeout(
-        document.fonts.load(`400 ${PIXEL_SIZE}px "${family.family}"`, "永A8"),
-        30000,
-      )
-        .then((faces) => {
-          if (cancelled || faces.length === 0) return
-          setFullReady(true)
-          // 资源计时条目通常在字体 Promise 之后才补齐，下一帧再读一次。
-          window.setTimeout(() => {
-            if (cancelled) return
-            const full = resourceBytes((n) => n.includes(`/${family.dir}.woff2`))
-            if (full) setFullBytes(full)
-          }, 0)
-        })
-        .catch(() => {})
-
       let loaded: boolean
       try {
         const faces = await withTimeout(
-          document.fonts.load(`400 ${PIXEL_SIZE}px "${family.subsetFamily}"`, "永A8"),
-          20000,
+          document.fonts.load(`400 ${PIXEL_SIZE}px "${family.family}"`, "永A8"),
+          30000,
         )
         loaded = faces.length > 0
       } catch {
         loaded = false
-      }
-      // 页面里的 @font-face 没取到时，按候选地址补注册一次。
-      if (!loaded) {
-        loaded = await installFontFace(family)
-        if (loaded) {
-          // 同一套相对路径坏了，另一款字体大概率也取不到；顺手补上，双体对照才正确。
-          for (const other of Object.values(FAMILIES)) {
-            if (other.slug !== family.slug) void installFontFace(other)
-          }
-        }
       }
       if (cancelled) return
 
       // 真实套用与否，用画布像素差再确认一遍：字体没生效时两边会画得一模一样。
       let measured: number | null = null
       if (loaded) {
-        const custom = paint(`"${family.subsetFamily}", monospace`)
+        const custom = paint(`"${family.family}", monospace`)
         const system = paint("ui-monospace, SFMono-Regular, Menlo, monospace")
         if (custom && system) {
           measured = diffRatio(custom, system)
@@ -239,13 +168,13 @@ const FontStatusCard = ({ family, fallback, onFallback, onRecheck }: CardProps) 
       // HEAD 没带长度时（部分预览代理会去掉），从真实下载记录里补体积。
       // 同名资源里混着 HEAD 的 0 体积条目，取最大的一条；条目常在字体 Promise
       // 之后才补齐，先读一次，下一帧再补读一次。
-      const commitSubsetBytes = () => {
+      const commitBytes = () => {
         if (cancelled) return
-        const measuredBytes = resourceBytes((n) => n.includes(`${family.dir}-subset.woff2`))
+        const measuredBytes = resourceBytes((n) => n.includes(`/${family.dir}.woff2`))
         if (measuredBytes) setBytes(measuredBytes)
       }
-      commitSubsetBytes()
-      window.setTimeout(commitSubsetBytes, 0)
+      commitBytes()
+      window.setTimeout(commitBytes, 0)
 
       setElapsed(Math.round(performance.now() - started))
       if (!loaded) {
@@ -275,17 +204,13 @@ const FontStatusCard = ({ family, fallback, onFallback, onRecheck }: CardProps) 
     : phase === "checking"
       ? `正在加载${family.cn}网页字体…`
       : phase === "ready"
-        ? fullReady
-          ? `${family.cn}完整字体已加载，整页正在使用`
-          : `${family.cn}子集已加载，完整字体随后接管`
+        ? `${family.cn}完整字体已加载，整页正在使用`
         : phase === "fallback"
           ? `${family.cn}网页字体没有加载，当前显示系统字体`
           : "字体文件已下载，但字形与系统字体完全相同"
 
   const time = elapsed === null ? "…" : elapsed < 1000 ? `${elapsed} ms` : `${(elapsed / 1000).toFixed(1)} s`
-  const meta = `${family.family} / 子集 ${bytes ? fmtBytes(bytes) : "体积未知"} / ${time}${
-    fullBytes ? ` / 完整 ${fmtBytes(fullBytes)}` : ""
-  }`
+  const meta = `${family.family} / ${bytes ? fmtBytes(bytes) : "体积未知"} / ${time}`
 
   const compareNote =
     phase === "checking"
@@ -301,7 +226,7 @@ const FontStatusCard = ({ family, fallback, onFallback, onRecheck }: CardProps) 
   const axisNote =
     phase === "fallback"
       ? "字重轴：字体没加载，无法检测"
-      : "字重轴：子集先顶住所有档位，完整 VF 到位后换成真实字重"
+      : `字重轴：${family.wghtMin} - ${family.wghtMax} 连续可变，随字重设置实时插值`
 
   return (
     <section className="border-b border-border">
@@ -346,7 +271,7 @@ const FontStatusCard = ({ family, fallback, onFallback, onRecheck }: CardProps) 
           <p
             className="mt-1.5 text-[18px] leading-snug"
             style={{
-              fontFamily: `"${family.family}", "${family.subsetFamily}", ui-monospace, monospace`,
+              fontFamily: `"${family.family}", ui-monospace, monospace`,
               fontWeight: 400,
               fontFeatureSettings: family.featuresOn,
             }}
@@ -356,7 +281,7 @@ const FontStatusCard = ({ family, fallback, onFallback, onRecheck }: CardProps) 
           <p
             className="mt-0.5 text-[18px] leading-snug"
             style={{
-              fontFamily: `"${family.family}", "${family.subsetFamily}", ui-monospace, monospace`,
+              fontFamily: `"${family.family}", ui-monospace, monospace`,
               fontWeight: 400,
               fontFeatureSettings: family.featuresOn,
             }}

@@ -7,6 +7,27 @@
 
 ---
 
+## 2026-12-05 · 交付子集下线与版本化 Release
+
+前缀：`sources/export_fonts.py:34`（`delivery_files`）、`sources/verify_fonts.py:20`
+（`DELIVERABLE_SUFFIXES`）、`.github/workflows/release.yml:245`（`TAG=version-*`）
+
+| 改造项 | 落点 | 要点 |
+|---|---|---|
+| 交付子集下线 | `sources/export_fonts.py`（`delivery_files` / `export`）、`sources/verify_fonts.py` | 每族交付 7 → 4 文件：完整 `.ttf` / `.otf` / `.woff2` 加一枚 `.css`，`mochuan-{hei,song}-subset.*` 三件不再产出。前端子集裁字、钉 400 单档、子集族名表重写整段删除 |
+| CSS 收为单条 `@font-face` | `sources/export_fonts.py` | 不再写「全集 + 子集」两套声明，只声明完整 VF（`font-weight: 100 900`、`font-display: swap`），类名字体栈为 `<族名>, ui-monospace, monospace`；站点加载期由系统等宽字体回退，不设子集兜底 |
+| 母版裁字保留 | `sources/export_fonts.py`（`run_subset` / `subset_master`） | 第 2.5 步仍把母版裁到 6763 字 + 西文/符号，产出 `MergedFull-{w}.ttf`；删掉会在 `varLib` 前撑爆内存。`keep_names=True` 的用途由「裁前端子集」改为「裁母版」 |
+| 导出指纹收窄 | `sources/export_fonts.py`（`export_fingerprint`）、`sources/synth_weights.py` | salt 只剩交付版本常量与连字特性映射；`extra_text` / `layout_features` 参数与三处调用点同步下线 |
+| 验收口径平移 | `sources/verify_fonts.py` | GB2312 一级 3755 覆盖、87 个 TUI 符号单宽、19 组连字三项判据由静态子集改判交付的完整 `.ttf`；交付白名单改为 4 个后缀，家族目录多出文件即失败 |
+| 版本化 Release | `.github/workflows/release.yml` | tag 由固定 `latest` 改为 `version-N`、标题「版本 N」；同版本已存在时跳过发布、不置红，并在 `$GITHUB_STEP_SUMMARY` 写「本次未发布字体：版本 N 已存在」；新建后 `gh release edit "$TAG" --latest` 标 latest；历史 Release 全部保留 |
+| 下载只取完整字体 | `.github/workflows/release.yml` | `gh release download` 的 pattern 收窄为 `mochuan-hei.woff2` / `mochuan-song.woff2` 两枚精确文件名，历史 Release 上的 `-subset.*` 资产不会被拉回站点；woff2 断言由 2 改成每族 1 |
+
+备注：远端已有 Release 由 tag `latest` 改名为 `version-2`（标题仍「版本 2」），15 项旧
+资产原样保留，其中 6 个 `-subset.*` 属历史版本产物，不做清理。因同版本号会跳过发布，
+要让新口径产物上线须先把三处版本常量一并升到新值；版本号本身不属本轮改动。
+
+---
+
 ## 2026-12-04 · 构建管线改造：内容指纹缓存与全链路并行
 
 前缀：`509d521` / `1e264eb` / `d8505aa` / `5b42a84`

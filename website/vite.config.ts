@@ -60,7 +60,8 @@ function fontTargetsPlugin() {
     writeBundle() {
       const dest = path.join(outDir, 'fonts')
       fs.rmSync(dest, { recursive: true, force: true })
-      // cache/ 与 .otf/.ttf/.css 不进站点产物, 只保留两家族的 woff2。
+      // cache/ 与 .otf/.ttf/.css 不进站点产物, 只保留两家族的 woff2；
+      // 每族交付只有一个完整 woff2（-subset 已下线）, 按扩展名过滤即够。
       fs.cpSync(targets, dest, {
         recursive: true,
         filter: (src) => {

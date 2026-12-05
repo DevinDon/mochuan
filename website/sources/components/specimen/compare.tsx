@@ -62,7 +62,7 @@ export const Compare = ({ wght, setWght, size, setSize, calt, setCalt, fallback 
           style={{ fontFeatureSettings: "normal" }}
         />
         <p className="mt-2 font-hei text-[11px] leading-5 text-muted-foreground">
-          完整字体下载期间由子集 400 档顶上，子集之外的生僻字回退系统字体。
+          完整字体下载期间回落系统等宽字体，到位后自动接管；字体覆盖范围外的生僻字同样回退。
         </p>
       </div>
 
@@ -72,7 +72,7 @@ export const Compare = ({ wght, setWght, size, setSize, calt, setCalt, fallback 
           const feat = calt ? f.featuresOn : f.featuresOff
           const stack = fallback
             ? "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
-            : `"${f.family}", "${f.subsetFamily}", ui-monospace, monospace`
+            : `"${f.family}", ui-monospace, monospace`
           return (
             <div
               key={f.key}

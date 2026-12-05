@@ -328,8 +328,8 @@ vf, *_ = fontTools.varLib.build("MochuanHei.designspace")
 
 - family：`Mochuan Hei`，中文名：`墨川黑`；
 - PostScript 名：`MochuanHei-Regular`；
-- version：`Version 1`；
-- Unique ID：`Mochuan Hei; 1; MCH; MochuanHei-Regular`；
+- version：`Version 3`；
+- Unique ID：`Mochuan Hei; 3; MCH; MochuanHei-Regular`；
 - 九个 `fvar` 命名实例：Thin…Heavy；
 - `STAT` 表九个字重值；
 - OFL 描述、许可证 URL、`fsType=0`。
@@ -377,14 +377,11 @@ MochuanHei-master.ttf
 targets/mochuan-hei/mochuan-hei.ttf
 targets/mochuan-hei/mochuan-hei.otf
 targets/mochuan-hei/mochuan-hei.woff2
-targets/mochuan-hei/mochuan-hei-subset.ttf
-targets/mochuan-hei/mochuan-hei-subset.otf
-targets/mochuan-hei/mochuan-hei-subset.woff2
 targets/mochuan-hei/mochuan-hei.css
 ```
 
-整批 7 个文件共用一个指纹戳（落在 `targets/cache/hei/export-hei.stamp`）：母版、
-导出源码与配置不变，且 7 个文件齐全才跳过。
+整批 4 个文件共用一个指纹戳（落在 `targets/cache/hei/export-hei.stamp`）：母版、
+导出源码与配置不变，且 4 个文件齐全才跳过。
 
 ---
 
@@ -528,8 +525,8 @@ Monaspace 的 `liga` / `ss01–ss10` 全部保留，规则不改。
 family:      Mochuan Song
 中文名:       墨川宋
 PostScript:  MochuanSong-Regular
-version:     Version 1
-Unique ID:   Mochuan Song; 1; MCS; MochuanSong-Regular
+version:     Version 3
+Unique ID:   Mochuan Song; 3; MCS; MochuanSong-Regular
 vendor:      MCS
 ```
 
@@ -547,39 +544,36 @@ vendor:      MCS
 
 ### 第 6 步：导出
 
-同黑体，输出 `targets/mochuan-song/` 下 `mochuan-song.*` 与
-`mochuan-song-subset.*` 六件字体文件，加一枚 `mochuan-song.css` 声明。整批
-7 个文件共用一个戳（`targets/cache/song/export-song.stamp`）。
+同黑体，输出 `targets/mochuan-song/` 下 `mochuan-song.{ttf,otf,woff2}` 三件字体
+文件，加一枚 `mochuan-song.css` 声明。整批 4 个文件共用一个戳
+（`targets/cache/song/export-song.stamp`）。
 
 ---
 
 ## 5. 导出规则
 
-### 5.1 十四个文件
+### 5.1 八个文件
 
-交付物只放 `targets/<家族目录>`，两族各 7 个文件，合计 14 个；中间产物在
+交付物只放 `targets/<家族目录>`，两族各 4 个文件，合计 8 个；中间产物在
 `targets/cache/`，许可证在工程根 `LICENSE`。文件名全小写，目录名与文件名
 主干一致：
 
 | 文件 | 字集 | 用途 |
 |---|---|---|
-| `mochuan-hei/{mochuan-hei.ttf,otf,woff2}` | GB2312 6763 + 西文/符号 | 完整版：桌面安装、网页全量 |
-| `mochuan-hei/mochuan-hei-subset.{ttf,otf,woff2}` | GB2312 一级 3755 + 西文/符号 | 前端子集（固定 400） |
-| `mochuan-hei/mochuan-hei.css` | — | CSS 声明：`Mochuan Hei` / `Mochuan Hei Subset` |
-| `mochuan-song/{mochuan-song.ttf,otf,woff2}` | 同上 | 完整版 |
-| `mochuan-song/mochuan-song-subset.{ttf,otf,woff2}` | 同上 | 前端子集（固定 400） |
-| `mochuan-song/mochuan-song.css` | — | CSS 声明：`Mochuan Song` / `Mochuan Song Subset` |
+| `mochuan-hei/{mochuan-hei.ttf,otf,woff2}` | GB2312 6763 + 西文/符号 | 完整可变字体：桌面安装、网页全量 |
+| `mochuan-hei/mochuan-hei.css` | — | CSS 声明：单条 `@font-face` + 类名示例 |
+| `mochuan-song/{mochuan-song.ttf,otf,woff2}` | 同上 | 完整可变字体 |
+| `mochuan-song/mochuan-song.css` | — | CSS 声明：单条 `@font-face` + 类名示例 |
 
-CSS 文件里声明两套 `@font-face`（全集 100–900 可变 + 子集单档），并给出把完整
-VF 排在前面、子集排在后面的类名示例；完整字体加载期间由子集顶住所有字重，
-到位后整页切到完整 VF。
-完整版与子集内部族名相同（`Mochuan Hei` / `Mochuan Song`），CSS 的
-`font-family` 名只是对外的别名，位于同目录的字体文件用相对 `src` 引用。
+CSS 文件里只声明一条 `@font-face`（`font-weight: 100 900`、`font-display: swap`），
+并给出把完整 VF 排在系统等宽字体之前的类名示例；字体加载期间由系统字体顶上，
+到位后整页切到完整 VF。CSS 的 `font-family` 名就是字体内部族名
+（`Mochuan Hei` / `Mochuan Song`），位于同目录的字体文件用相对 `src` 引用。
 许可证在 `LICENSE`，站点通过 `/fonts/LICENSE` 读取，不放进 `targets`。
 站点开发时由 Vite 插件把 `/fonts/<目录>/<文件>` 映射到 `targets`，构建时
 拷贝到 `website/targets/fonts`。
 
-### 5.2 Web 子集范围
+### 5.2 字集范围
 
 `export_fonts.UNICODE_RANGES` 定义西文/符号区间：
 
@@ -590,24 +584,27 @@ VF 排在前面、子集排在后面的类名示例；完整字体加载期间�
   Dingbats
 - CJK 标点、半角/全角形式
 
-中文部分由 `gb2312_level1_chars()` 生成 3755 个一级汉字；完整 VF 用
-`gb2312_full_chars()` 生成 6763 个一二级汉字。两者都额外并入
-`export_fonts.SAMPLE_TEXT` 的非空白字符，防止网页示例字被裁掉。
+中文部分由 `gb2312_full_chars()` 生成 6763 个一二级汉字，并额外并入
+`export_fonts.SAMPLE_TEXT` 的非空白字符，防止网页示例字被裁掉。`vf_unicodes()`
+（第 2.5 步母版裁字）取的就是 `gb2312_full_chars()`；`gb2312_level1_chars()` 不再
+参与裁字，只作验收判据——`verify_fonts.py` 用它确认交付字体覆盖 GB2312 一级
+3755 字。
 
 ### 5.3 版本与 Unique ID
 
-当前交付版本为 **1**，Unique ID 形如：
+当前交付版本为 **3**，Unique ID 形如：
 
 ```text
-Mochuan Hei; 1; MCH; MochuanHei-Regular
-Mochuan Song; 1; MCS; MochuanSong-Regular
+Mochuan Hei; 3; MCH; MochuanHei-Regular
+Mochuan Song; 3; MCS; MochuanSong-Regular
 ```
 
-版本号出现在两处，改名时必须同步：
+版本号出现在三处，升版本时必须同步：
 
-1. `sources/build_hei.py` / `sources/build_song.py` 的 `VER = "Version 1"`；
-2. `sources/export_fonts.py` 的 `VERSION = "Version 1"` 与
-   `VERSION_NUM = "1"`。
+1. `sources/build_hei.py` 的 `VER = "Version 3"`；
+2. `sources/build_song.py` 的 `VER = "Version 3"`；
+3. `sources/export_fonts.py` 的 `VERSION = "Version 3"` 与
+   `VERSION_NUM = "3"`。
 
 只想改交付物名称/版本、不动轮廓时，改完后跑：
 
@@ -616,8 +613,8 @@ bash sources/build.sh export-hei
 bash sources/build.sh export-song
 ```
 
-`export_fonts.export` 会对母版和 Web 子集重新执行 `apply_names`，所以版本、
-UID、命名实例、STAT 都会同步，不需要重跑 `varLib`。
+`export_fonts.export` 会对母版重新执行 `apply_names`，所以版本、UID、命名实例、
+STAT 都会同步，不需要重跑 `varLib`。
 
 ---
 
@@ -633,15 +630,15 @@ UID、命名实例、STAT 都会同步，不需要重跑 `varLib`。
 - `is_fresh(out, inputs, sources, salt, stamp=None)`：产物与戳都在位、且戳里记的
   指纹等于当前指纹，才允许跳过；`write_stamp(...)` 在产物写完后落戳。
 - `inputs` 按集合语义排序参与哈希，`sources` 按声明顺序参与；`salt` 收不进文件
-  的参数（样例字串、子集字符区间、交付版本常量、布局特性映射等）。
+  的参数（交付版本常量、连字特性映射等）。
 - **head 表归零**：fontTools 每次 `save` 都刷新 `head.created` / `head.modified`，
   与派生的 `checkSumAdjustment`、表目录里 `head` 的校验和一起，在算摘要前归零，
   否则幂等原地重写会让指纹每次都 miss。
 - 指纹只决定「跳不跳」，不写进产物本身，因此不改变任何交付文件的字节内容。
 - 只看内容不看时间戳：`touch` 或 `git checkout` 改 mtime 但不改内容时不触发重建。
 - 整批产出共用一个戳：`out` 传该批代表产物，`stamp=` 显式指定落盘位置（放在
-  `targets/cache/`，免得交付目录多出第 8 个文件）；整批文件是否齐全由调用方
-  另行确认（第 6 步会先查 7 个文件是否都在位）。
+  `targets/cache/`，免得交付目录多出第 5 个文件）；整批文件是否齐全由调用方
+  另行确认（第 6 步会先查 4 个文件是否都在位）。
 
 ### 6.2 各步覆盖范围
 
@@ -650,7 +647,7 @@ UID、命名实例、STAT 都会同步，不需要重跑 `varLib`。
 | 黑 0.5+1 | `Argon-{w}.ttf`、`SHS-{w}.ttf` | 对应上游 VF | `build_hei.py` |
 | 黑 2 | `Merged-{w}.ttf` | `Argon-{w}-fix.ttf`、`SHS-{w}.ttf` | `build_hei.py`、`normalize_glyphs.py`、`ligature_chevron.py` |
 | 黑 2.5 | `MergedFull-{w}.ttf` | `Merged-{w}.ttf` | `build_hei.py`、`export_fonts.py`；salt = 样例字 + `LAYOUT_FEATURES` |
-| 黑 6 | 7 个交付文件 | `MochuanHei-master.ttf` | `build_hei.py`、`export_fonts.py`；salt = 版本常量、子集权重、样例、连字特性映射、`UNICODE_RANGES` |
+| 黑 6 | 4 个交付文件 | `MochuanHei-master.ttf` | `build_hei.py`、`export_fonts.py`；salt = 版本常量、连字特性映射 |
 | 宋 0 | `MonaXenon-{w}.ttf` × 9 | 7 枚 Xenon OTF | `build_song.py`、`compat_convert.py` |
 | 宋 1 / 2 / 2.5 / 6 | 同黑体对应步骤 | 同构 | 同构 |
 
@@ -664,7 +661,7 @@ UID、命名实例、STAT 都会同步，不需要重跑 `varLib`。
 
 | 改动 | 自动失效范围 | 命令 |
 |---|---|---|
-| 只改名称/版本/子集范围（Web） | 第 6 步整批重导 | `bash sources/build.sh export-hei` / `export-song` |
+| 只改名称/版本（导出层） | 第 6 步整批重导 | `bash sources/build.sh export-hei` / `export-song` |
 | 改 `vf_unicodes()` 或完整 VF 字集 | 第 2.5 步及下游 | 对应全量构建 |
 | 改合并逻辑 / 2.2 符号规范化 / 2.3 连字重画 | 第 2 步及下游 | 对应全量构建 |
 | 改 `compat_convert.py`（宋体西文兼容化） | 第 0 步七档整批及下游 | 宋体全量构建 |
@@ -752,16 +749,18 @@ python3 sources/verify_fonts.py
 - 两枚 master 的 `fvar` 轴都是 `100/900/400`；
 - 每族九个命名实例；
 - master cmap 覆盖 GB2312 6763 字；
-- Web 子集 cmap 覆盖 GB2312 一级 3755 字；
-- 两族 master 与 Web 子集都含全部 87 个 TUI 码点，advance 分别恒为 615/620；
-- Web 子集是固定 400 的静态字体，不含 `fvar/gvar/HVAR`，`usWeightClass` 为 400；
+- 交付完整字体 cmap 覆盖 GB2312 一级 3755 字；
+- 两族 master 与交付完整字体都含全部 87 个 TUI 码点，advance 分别恒为 615/620；
+- 交付完整字体仍是可变字体，不是被钉死单档的静态件（导出步断言 `fvar` 存在；
+  轴值 `100/900/400` 由上面的 master 判据覆盖）；
 - 这 87 个字形没有 `HVAR` 宽度增量，字体里没有 `COLR/CPAL/CBDT/sbix/SVG` 表；
 - `gvar` 对 `A`、`一` 有真实变化；
 - 端点 100≠200 与 800≠900：西文 `e g L R 5 6 8 9`、中文 `永 中` 在八/九档上有
   互不相同的画布（端点已外推，没有折叠成邻档）；
-- 黑体、宋体各 19 组连字在子集里仍能触发；
-- `targets/mochuan-hei` 与 `targets/mochuan-song` 各恰好 7 个交付文件且非空，
-  交付物只放家族目录，中间产物在 `targets/cache/`；`LICENSE` 存在。
+- 黑体、宋体各 19 组连字在交付完整字体里仍能触发；
+- `targets/mochuan-hei` 与 `targets/mochuan-song` 各恰好 4 个交付文件
+  （`.ttf` / `.otf` / `.woff2` / `.css`）且非空，家族目录内没有多余文件，
+  中间产物在 `targets/cache/`；`LICENSE` 存在。
 
 单独扫连字：
 

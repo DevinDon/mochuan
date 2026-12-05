@@ -337,25 +337,22 @@ def main():
     log(f"[synth] endpoint probes: {_report_endpoints(master, args.family)}")
 
     if not args.no_export:
-        ligatures, lig_feats, layout_feats = _ligature_config(args.family, master)
+        ligatures, lig_feats = _ligature_config(args.family, master)
         export_fonts.export(
             str(master),
             cfg["family"],
             cfg["slug"],
-            extra_text=export_fonts.SAMPLE_TEXT,
             family_cn=cfg["family_cn"],
             publisher="Mochuan Project Authors",
             styles=cfg["styles"],
             vendor=cfg["vendor"],
             ligatures=ligatures,
             ligature_features=lig_feats,
-            layout_features=layout_feats,
         )
-        # 与构建第 6 步同口径落戳：刚导出的 7 个交付文件就是最新，
+        # 与构建第 6 步同口径落戳：刚导出的 4 个交付文件就是最新，
         # 下次 build.sh hei/all 的第 6 步直接 skip，不再冗余重导一遍。
         inputs, sources, salt, stamp = export_fonts.export_fingerprint(
-            cfg["slug"], str(master), layout_feats, lig_feats,
-            export_fonts.SAMPLE_TEXT,
+            cfg["slug"], str(master), lig_feats,
         )
         cache_fingerprint.write_stamp(
             export_fonts.delivery_files(cfg["slug"])[0], inputs, sources, salt,
@@ -374,11 +371,8 @@ def _ligature_config(family, master):
             "<->", "<=>", "===", "!==", "-->", "<==",
             "+>", "<+", "<+>"]
     feats = {"calt": 1, "liga": 1, **{f"ss{i:02d}": 1 for i in range(1, 11)}}
-    layout = "calt,liga,ccmp,locl,dlig,rlig,clig," + ",".join(
-        f"ss{i:02d}" for i in range(1, 11)
-    )
     live = export_fonts.verify_ligatures(str(master), seqs, feats)
-    return tuple(k for k, v in live.items() if v), feats, layout
+    return tuple(k for k, v in live.items() if v), feats
 
 
 if __name__ == "__main__":

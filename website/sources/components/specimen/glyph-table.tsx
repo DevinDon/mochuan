@@ -15,7 +15,7 @@ const ROWS: { label: string; glyphs: string }[] = [
 export const GlyphTable = ({ wght = 400 }: { wght?: number }) => {
   return (
     <section id="charset" className="py-16 md:py-20">
-      <SectionHead title="字符集" note="前端子集的覆盖范围，逐字列在这里，随当前字重显示。" />
+      <SectionHead title="字符集" note="字体覆盖的字符范围，逐字列在这里，随当前字重显示。" />
 
       <div className="space-y-9">
         {ROWS.map((r) => (

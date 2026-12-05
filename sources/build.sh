@@ -2,8 +2,8 @@
 # 墨川字体构建入口。所有路径都相对仓库根。
 #
 #   sources/build.sh check              检查源文件与输出目录
-#   sources/build.sh hei                黑体：从头合成完整 VF 并导出 7 个文件
-#   sources/build.sh song               宋体：从头合成完整 VF 并导出 7 个文件
+#   sources/build.sh hei                黑体：从头合成完整 VF 并导出 4 个文件
+#   sources/build.sh song               宋体：从头合成完整 VF 并导出 4 个文件
 #   sources/build.sh export-hei [vf]    跳过合成，用已有黑体母版重新导出
 #   sources/build.sh export-song [vf]   跳过合成，用已有宋体母版重新导出
 #   sources/build.sh refine-hei         端点细化后重建黑体母版并导出

@@ -6,7 +6,7 @@
 
 ### 前提
 
-系统安装的是 **.ttf / .otf**（每族交付 7 文件里含 ttf 与 otf）。**woff2 是 Web 容器格式，操作系统字体安装不收它**，装 woff2 则 VSCode 解析不到字体本体。
+系统安装的是 **.ttf / .otf**（每族交付 4 文件里含 ttf 与 otf）。**woff2 是 Web 容器格式，操作系统字体安装不收它**，装 woff2 则 VSCode 解析不到字体本体。
 
 ### 配置（settings.json）
 
@@ -44,10 +44,10 @@
 | `ModuleNotFoundError: export_fonts` | 从错误目录直接 `python sources/...` | 用 `bash sources/build.sh ...`，或在仓库根执行 `python3 sources/build_*.py` |
 | `缺少构建输入` | 源文件被移动/删除 | `bash sources/build.sh check` 看缺哪一项；从上游重新下载对应源字体 |
 | 宋体导出被 OOM kill | 九母版 + Brotli 峰值 | 确认 master 完整后 `bash sources/build.sh export-song` |
-| 连字丢失 / `glyphNNNNN` | 裁母版时没带 `--glyph-names`，或合并了思源 GSUB | 不要删 `run_subset(..., keep_names=True)`；不要保留思源侧布局表 |
+| 连字丢失 / `glyphNNNNN` | 裁母版时没带 `--glyph-names`，或合并了思源 GSUB | 不要删 `run_subset(..., keep_names=True)`（现只用于母版裁字，产物是 `MergedFull-*`，不再裁前端字体）；不要保留思源侧布局表 |
 | 可变轴没有变化 | `instantiateVariableFont` 没加 `inplace=True`，或母版被当成默认实例保存 | 检查 `SHS-*.ttf`/`SongSHS-*.ttf` 是否真的去掉了 `fvar/gvar`；检查 designspace 源位置 |
 | 符号仍占两列 / 变成彩色 emoji | 母版没经过规范化，或旧 `MergedFull-*` 还在被复用 | 确认 `normalize_glyphs.py` 在 varLib 前运行；`--force` 重跑后删除下游 `MergedFull-*` 与 master 再构建 |
-| 网页字体 404 | 用了绝对 `/fonts/...` 或把字体放进网页的 `website/assets/` | 字体 URL 相对 `index.html`，写成 `fonts/<目录>/<目录>-subset.woff2`；dev 由 Vite 插件映射到 `targets`，构建时拷进 `website/targets/fonts` |
+| 网页字体 404 | 用了绝对 `/fonts/...` 或把字体放进网页的 `website/assets/` | 字体 URL 相对 `index.html`，写成 `fonts/<目录>/<目录>.woff2`（交付的完整字体）；dev 由 Vite 插件映射到 `targets`，构建时拷进 `website/targets/fonts` |
 | 改名后旧厂商名还在 | 只改了脚本常量，没重跑导出 | `export-hei` / `export-song` 会整表重建 `name` |
 | `pyftsubset` 找不到 | 没装 fonttools 或不在 PATH | `python3 -m pip install fonttools[woff]` |
 

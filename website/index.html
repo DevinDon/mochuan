@@ -6,20 +6,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <style>
       /* 字体路径相对当前文档，站点挂在子路径下也能取到；不写死根绝对路径。
-         字体栈里完整 VF 在前、子集在后：完整字体下载期间，浏览器按栈转向
-         体积更小的子集，任意字重都先由子集的 400 轮廓顶上；完整 VF 到位后
-         覆盖全部字形与真实字重。 */
+         每族只加载一枚完整 VF：下载期间整页回落系统等宽字体（font-display:
+         swap），到位后直接提供全部字形与真实字重。 */
       @font-face {
         font-family: "Mochuan Hei";
         src: url("fonts/mochuan-hei/mochuan-hei.woff2") format("woff2");
         font-weight: 100 900;
-        font-style: normal;
-        font-display: swap;
-      }
-      @font-face {
-        font-family: "Mochuan Hei Subset";
-        src: url("fonts/mochuan-hei/mochuan-hei-subset.woff2") format("woff2");
-        font-weight: 100 900; /* 单档静态轮廓，加载期间顶住所有字重 */
         font-style: normal;
         font-display: swap;
       }
@@ -30,16 +22,9 @@
         font-style: normal;
         font-display: swap;
       }
-      @font-face {
-        font-family: "Mochuan Song Subset";
-        src: url("fonts/mochuan-song/mochuan-song-subset.woff2") format("woff2");
-        font-weight: 100 900; /* 单档静态轮廓，加载期间顶住所有字重 */
-        font-style: normal;
-        font-display: swap;
-      }
     </style>
     <title>墨川黑 / 墨川宋：中英等宽可变字体</title>
-    <meta name="description" content="墨川黑（思源黑体 × Monaspace Argon，字重 100-900）与墨川宋（思源宋体 × Monaspace Xenon，字重 100-900）两款合并重建的开源等宽可变字体，保留编程连字，各提供完整 VF 与 400 固定档前端子集共 7 个文件。" />
+    <meta name="description" content="墨川黑（思源黑体 × Monaspace Argon，字重 100-900）与墨川宋（思源宋体 × Monaspace Xenon，字重 100-900）两款合并重建的开源等宽可变字体，保留编程连字，各提供完整可变字体 ttf / otf / woff2 与用法示例 CSS 共 4 个文件。" />
   </head>
   <body>
     <div id="root"></div>

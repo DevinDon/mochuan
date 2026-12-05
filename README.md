@@ -17,8 +17,8 @@
 - **编程连字**：完整继承 Monaspace 的 `liga` 与 `ss01–ss10`；`bar` / `plus` 族另 8 枚
   （`|>` `<|` `<|>` `>>` `<<` `+>` `<+` `<+>`）以 `<>` 为几何母版重画，形态与中英
   度量对齐。
-- **字集**：完整版 GB2312 一二级 6763 字，前端子集取一级 3755 字（固定 400）；西文、
-  希腊、西里尔、标点、箭头、数学、制表、几何等区间齐全。
+- **字集**：GB2312 一二级 6763 字；西文、希腊、西里尔、标点、箭头、数学、制表、
+  几何等区间齐全。
 - **单色**：无 `COLR/CPAL/CBDT/sbix/SVG` 彩色或位图表，符号在终端与编辑器里保持单色。
 
 ## 预览
@@ -31,37 +31,42 @@
 
 ## 交付物
 
-`targets/` 下两族各 7 个文件，合计 14 个，是字体与 CSS 的最终产物；
+`targets/` 下两族各 4 个文件，合计 8 个，是字体与 CSS 的最终产物；
 许可证单独放在工程根目录的 `LICENSE`：
 
 ```
 targets/
 ├─ mochuan-hei/
-│  ├─ mochuan-hei.ttf / .otf / .woff2              完整可变字体（6763 字）
-│  ├─ mochuan-hei-subset.ttf / .otf / .woff2       前端子集（3755 字 · 固定 400）
-│  └─ mochuan-hei.css                              CSS 声明（全集优先、子集兜底）
+│  ├─ mochuan-hei.ttf / .otf / .woff2   完整可变字体（6763 字 · wght 100–900）
+│  └─ mochuan-hei.css                   CSS 声明（单条 @font-face + 类名示例）
 └─ mochuan-song/
-   ├─ mochuan-song.ttf / .otf / .woff2              完整可变字体（6763 字）
-   ├─ mochuan-song-subset.ttf / .otf / .woff2       前端子集（3755 字 · 固定 400）
-   └─ mochuan-song.css                              CSS 声明（全集优先、子集兜底）
+   ├─ mochuan-song.ttf / .otf / .woff2  完整可变字体（6763 字 · wght 100–900）
+   └─ mochuan-song.css                  CSS 声明（单条 @font-face + 类名示例）
 ```
 
-CSS 里的字体名是这四个：`Mochuan Hei`（全集）、`Mochuan Hei Subset`（子集）、
-`Mochuan Song`、`Mochuan Song Subset`。用法是把完整 VF 排在前面、子集排在后面：
+CSS 里的字体名是这两个：`Mochuan Hei`、`Mochuan Song`。每个 CSS 文件只声明一条
+`@font-face`（`font-weight: 100 900`、`font-display: swap`）并给出类名示例：
 
 ```css
 .my-code {
-  font-family: "Mochuan Hei", "Mochuan Hei Subset", ui-monospace, monospace;
+  font-family: "Mochuan Hei", ui-monospace, monospace;
 }
 ```
 
-完整 VF 是首选字体族；它下载期间，浏览器按字体栈回落到后面的子集。子集体积小、
-先到，`@font-face` 又声明了 `font-weight: 100 900`，所以任意字重都先由它的
-400 轮廓顶上；完整 VF 到位后覆盖全部字形与真实字重。每个 CSS 文件里已带完整的
-`@font-face` 与类名示例。
+完整 VF 是唯一字体族，其后接系统等宽字体兜底：`font-display: swap` 让浏览器在字体
+下载期间先用系统等宽字体渲染，字体到位后整页切到墨川的完整字形与真实字重，不再另设
+加载期的兜底字体文件。
 
-这条路线要付的代价是完整 VF 从首屏就开始下载，总流量高于「只加载子集」；
-换来的是网络慢时也有子集先显示，完整字体到位后自动接管全部字形和真实字重。
+## 发布
+
+交付物随 GitHub Release 发布，网页下载入口统一走 `/releases/latest` 重定向。
+
+- tag 为 `version-N`（N 取交付版本常量），标题为「版本 N」；
+- 版本号与远端已有 Release 相同时跳过发布，不使 CI 变红，并在该次 Actions 运行的
+  job summary 里注明「本次未发布字体：版本 N 已存在」；
+- 历史 Release 全部保留，不删除、不覆盖；要发新版本时先把
+  `sources/build_hei.py` / `sources/build_song.py` 的 `VER` 与
+  `sources/export_fonts.py` 的 `VERSION` / `VERSION_NUM` 一并升到新值。
 
 ## 使用
 
@@ -88,7 +93,7 @@ Windows 右键「安装」，Linux 放进 `~/.local/share/fonts/` 后 `fc-cache 
 
 ```
 .
-├─ targets/                交付物（14 个文件，见上）+ cache/ 中间产物
+├─ targets/                交付物（8 个文件，见上）+ cache/ 中间产物
 │  ├─ mochuan-hei/        黑体交付物
 │  ├─ mochuan-song/       宋体交付物
 │  └─ cache/              中间产物（母版与中间文件）
@@ -105,7 +110,7 @@ Windows 右键「安装」，Linux 放进 `~/.local/share/fonts/` 后 `fc-cache 
 │  ├─ build_song.py        宋体全流程
 │  ├─ compat_convert.py    宋体 Monaspace 七档兼容化（联转二次曲线 + 法向合成）
 │  ├─ synth_weights.py     端点外推，补齐 100 / 900 独立轮廓
-│  ├─ export_fonts.py      共用导出/子集/命名/CSS/校验
+│  ├─ export_fonts.py      共用导出/命名/CSS/校验
 │  ├─ normalize_glyphs.py  87 个 TUI 符号单宽化、补缺字、单色图标
 │  ├─ ligature_chevron.py  8 枚 bar / plus 连字重画与 calt 注入
 │  ├─ cache_fingerprint.py 产物旁挂内容指纹戳，判定中间产物是否需重建
@@ -135,8 +140,8 @@ Windows 右键「安装」，Linux 放进 `~/.local/share/fonts/` 后 `fc-cache 
 cd <仓库根>
 
 bash sources/build.sh check          # 只检查源文件是否就位
-bash sources/build.sh export-hei     # 用已有黑体母版重出 7 个交付物
-bash sources/build.sh export-song    # 用已有宋体母版重出 7 个交付物
+bash sources/build.sh export-hei     # 用已有黑体母版重出 4 个交付物
+bash sources/build.sh export-song    # 用已有宋体母版重出 4 个交付物
 bash sources/build.sh hei            # 从头构建黑体（含端点细化与导出）
 bash sources/build.sh song           # 从头构建宋体（含端点细化与导出）
 bash sources/build.sh all            # 两族并行全量构建，日志按 [hei] / [song] 前缀拼接
@@ -212,7 +217,7 @@ node sources/subpath-links.mjs
 ```
 
 - `verify.mjs`：字体实际被浏览器采用（CDP `isCustomFont`）、请求失败与控制台错误；
-- `states.mjs`：慢网/阻断字体时的加载提示、完整字体延迟时子集顶住 700 字重的宽度校验、移动端 390px 溢出；
+- `states.mjs`：慢网/阻断字体时的加载提示、系统字体回退表现、移动端 390px 溢出；
 - `axis-1100.mjs`：滑杆 100/900、端点画布差异、页面字重跟随；
 - `subpath-links.mjs`：隔离预览子路径下字体、下载、LICENSE 链接（需先在 8001
   启动 `node sources/subpath-server.mjs`）。
@@ -239,6 +244,6 @@ node sources/subpath-links.mjs
 
 合并后的字体以 `Mochuan Project Authors` 名义发布，整体仍为 SIL OFL 1.1。
 仓库根 `LICENSE` 是唯一交付许可证：先列出各上游的版权声明与保留字体名
-（`Source`、`Monaspace`），再附 OFL 1.1 全文，字体、子集与网页下载共用这一份。
+（`Source`、`Monaspace`），再附 OFL 1.1 全文，字体与网页下载共用这一份。
 OFL 文本不以 Fira / Source Han / Monaspace 作为主字体名；衍生字体墨川黑、
 墨川宋也未把上述保留名称用作自身字体名。

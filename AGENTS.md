@@ -11,7 +11,7 @@
 ├─ assets/          上游源字体（5 族，构建输入，必须入库）
 ├─ sources/         字体构建脚本（Python + build.sh 统一入口）
 ├─ targets/         交付物与中间产物（已 gitignore）
-│  ├─ mochuan-hei/、mochuan-song/   各 7 个交付文件
+│  ├─ mochuan-hei/、mochuan-song/   交付物（清单以导出模块为准）
 │  └─ cache/{hei,song}/             中间产物，可删可重建
 ├─ e2e/             Playwright 回归脚本（自带 node_modules）
 ├─ website/         展示站
@@ -29,6 +29,7 @@
 
 ## 通用约定
 
+- 本文件只写方针与稳定接口；会随实现漂移的具体数值（文件数、字形数、版本号、常量位置、图名清单）以源码为准，不在此复述。
 - 全拼命名，不用缩写：websocket 不写 ws、message 不写 msg。
 - 文件名与目录名一律小写字母 + 中划线（kebab-case），不用下划线、不用大写驼峰；React 组件标识符因 JSX 语法保留 PascalCase。
 - React 函数一律用 `const name = () => ...` 声明，不用 `function` 关键字；入口 app.tsx 用 `const App = ...` 加 `export default App`。
@@ -49,10 +50,10 @@
 | 交付验收 | `bash sources/build.sh verify` |
 | 连字扫描 | `python3 sources/verify_ligs.py targets/cache/hei/MochuanHei-master.ttf`（song 同构） |
 
-- 交付物只放 `targets/<家族目录>`，每族 7 个文件；中间产物只在 `targets/cache/`。
+- 交付物只放 `targets/<家族目录>`，文件名与数量以导出模块的单一出处于准，文档不写死；中间产物只在 `targets/cache/`。
 - `cache/` 不进站点产物、不对外提供 HTTP 路由；字体许可证在根 `LICENSE`，经 `/fonts/LICENSE` 读取。
 - 构建缓存由内容指纹自动失效：改 `assets/` 或 `sources/` 后重跑即重建，**不需要手工删 `targets/cache/`**。产物旁挂 `{out}.stamp` 记录输入与源码摘要；第 1.5 步的原地改写与 refine 路径不在守卫范围。
-- 交付版本常量 1 位于 sources/build_hei.py、sources/build_song.py、sources/export_fonts.py，改动须三处同步。
+- 交付版本号在多处持有（两族构建脚本与导出模块），升版本须同批同步并重跑导出与验收；取值以源码为准，文档不记具体版本号。
 - `assets/` 与 `sources/` 是构建输入，不可删；`targets/cache/` 可删后重建。
 
 ## Python 包管理
@@ -77,7 +78,7 @@
 - 字体通过 website/vite.config.ts 的 `fontTargetsPlugin` 以 `/fonts/*` URL 提供，构建时拷入 `website/targets/fonts/` 且排除 `cache/`；源码中字体 URL 写 `fonts/<家族>/<文件>`，不要放进 `website/assets/`。
 - Playwright 装在 `e2e/node_modules`，该目录自带 package.json 与 pnpm-lock.yaml，用 `pnpm -C e2e install` 安装。
 - e2e 截图落在 `e2e/targets/screenshots`，被根 `.gitignore` 的 `targets/` 规则忽略，不入库。
-- 视觉基线：`node sources/compare.mjs compare` 比对入库基线（默认 7 张，可跟图名缩窄；差异占比上限 0.01）；三个出图脚本在每次截图后自动比对，把 `baselines` 结果并入输出，仅 GATED 4 项（01-hei-top、subpath-0/1/2）失败时置退出码 1。03-fallback-top 与 05-failed 为系统字体回退态，06-mobile 为 390×844 整页截图、对渲染环境（字体 hinting、CJK 字族版本）敏感，三者均只记录不阻断：仍截图并写入 JSON compare 结果，但不置退出码；把关由结构性断言（字体请求全 200、无横向溢出、字体加载断言、连字出字形）承担。
+- 视觉基线：`node sources/compare.mjs compare` 比对入库基线（可跟图名缩窄；差异占比上限 0.01）；三个出图脚本在每次截图后自动比对，把 `baselines` 结果并入输出，仅脚本内 GATED 清单命中的关键图失败时置退出码 1。03-fallback-top 与 05-failed 为系统字体回退态，06-mobile 为 390×844 整页截图、对渲染环境（字体 hinting、CJK 字族版本）敏感，三者均只记录不阻断：仍截图并写入 JSON compare 结果，但不置退出码；把关由结构性断言（字体请求全 200、无横向溢出、字体加载断言、连字出字形）承担。
 - 基线只在 ubuntu 更新（CI 装 `fonts-noto-cjk`），mac/win 只 compare 不 record；更新时先 `node sources/compare.mjs record <图名...> with rehearsal` 预演清单，确认后去掉 `with rehearsal` 执行 `node sources/compare.mjs record <图名...>` 落盘到 `e2e/baselines/` 并提交。
 - website/pnpm-workspace.yaml 的 `allowBuilds` 已固定为 false；若安装后缺内建二进制，按需对具体包改为 true。
 

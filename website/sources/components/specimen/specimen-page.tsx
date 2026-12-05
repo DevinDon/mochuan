@@ -39,7 +39,7 @@ export const SpecimenPage = () => {
   const theme = {
     "--specimen-font": fallback
       ? "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
-      : `"${family.family}", "${family.subsetFamily}"`,
+      : `"${family.family}"`,
     "--specimen-features": calt ? family.featuresOn : family.featuresOff,
   } as CSSProperties
 

@@ -1,21 +1,15 @@
 #!/usr/bin/env python3
 """字体交付导出模块。
 
-职责单一：拿一枚「完整可变字体(VF)」，为一族产出 7 个交付文件，写进
+职责单一：拿一枚「完整可变字体(VF)」，为一族产出 4 个交付文件，写进
 `targets/<家族目录>/`：
 
     完整可变字体  <base>.ttf / <base>.otf / <base>.woff2
-    前端子集      <base>-subset.ttf / <base>-subset.otf / <base>-subset.woff2
-    CSS 声明      <base>.css（全集优先、子集兜底的使用示例）
+    CSS 声明      <base>.css（@font-face 与字体栈用法示例）
 
-例如黑体 `mochuan-hei.otf` 与 `mochuan-hei-subset.otf`，宋体 `mochuan-song.*`。
-
-前端子集 = 常用中文(GB2312 一级 3755 字) + 西文(拉丁 / 希腊 / 西里尔)
-         + 常见符号(标点 / 箭头 / 数学 / 制表 / 几何 / 全角等)，
-         并固定为 400 单档静态字体，不保留可变轴。
-
-全量版与子集内部族名一致，靠文件名区分；全量只保留一枚（三种封装）。
-两族合计 14 个文件，targets 里不放许可证等其它文件。
+例如黑体 `mochuan-hei.*`、宋体 `mochuan-song.*`。每族只保留完整 VF 一枚
+（三种封装），wght 轴 100-900 连续；两族合计 8 个文件，targets 里不放
+许可证等其它文件。
 """
 import os
 import subprocess
@@ -30,8 +24,7 @@ from fontTools.ttLib.tables._f_v_a_r import NamedInstance
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)              # 仓库根
 TARGETS = os.path.join(ROOT, "targets")
-# 每个家族的交付目录名与文件名主干（全小写）。
-# 完整版 = <base>.{ttf,otf,woff2}；前端子集 = <base>-subset.{ttf,otf,woff2}。
+# 每个家族的交付目录名与文件名主干（全小写），交付 = <base>.{ttf,otf,woff2,css}。
 FAMILY_TARGETS = {
     "MochuanHei": ("mochuan-hei", "mochuan-hei"),
     "MochuanSong": ("mochuan-song", "mochuan-song"),
@@ -39,7 +32,7 @@ FAMILY_TARGETS = {
 
 
 def delivery_files(slug, outdir=None):
-    """返回一族 7 个交付文件的路径：完整 3 枚 + 子集 3 枚 + CSS 声明。
+    """返回一族 4 个交付文件的路径：完整 3 枚 + CSS 声明。
 
     命名口径与 export() 内部一致（改动导出产物名时两处同步）；构建侧用它
     做导出步的完整性检查与缓存指纹判定，不必自己拼文件名。
@@ -48,36 +41,32 @@ def delivery_files(slug, outdir=None):
     if outdir is None:
         outdir = os.path.join(TARGETS, dir_name)
     names = [f"{base}.{ext}" for ext in ("ttf", "otf", "woff2")]
-    names += [f"{base}-subset.{ext}" for ext in ("ttf", "otf", "woff2")]
     names.append(f"{base}.css")
     return [os.path.join(outdir, name) for name in names]
 
 
-def export_fingerprint(slug, master_path, layout_features, lig_features, sample_text):
+def export_fingerprint(slug, master_path, lig_features):
     """导出守卫的判据四元组：(inputs, sources, salt, stamp)。
 
     常规构建第 6 步（build_hei / build_song）与端点精修（synth_weights）共用
     这一处，salt 只有这一份表达式。精修补导后按同口径落戳，下次构建即可
-    skip，不会把刚导过的 7 个交付文件再导一遍，也不会因两处口径漂移误判。
+    skip，不会把刚导过的 4 个交付文件再导一遍，也不会因两处口径漂移误判。
     """
     dir_name, _base = FAMILY_TARGETS.get(slug, (slug.lower(), slug.lower()))
     family = dir_name.split("-", 1)[-1]        # mochuan-hei -> hei
     sources = [os.path.join(HERE, f"build_{family}.py"),
                os.path.join(HERE, "export_fonts.py")]
-    # salt 收交付版本常量与所有影响产物内容的导出配置，改任一项都重导
-    salt = "\n".join((
-        VERSION, VERSION_NUM, str(SUBSET_WEIGHT), SAMPLE_TEXT, sample_text,
-        layout_features, repr(sorted(lig_features.items())),
-        repr(UNICODE_RANGES),
-    ))
-    # 戳与母版同目录（cache），交付目录仍只放 7 个文件；母版缺省落在构建目录下，
+    # salt 收交付版本常量与影响产物内容的导出配置（连字特性会写进 css），
+    # 改任一项都重导；字集只决定构建母版，变了会改母版字节即改 inputs，不重复收。
+    salt = "\n".join((VERSION, VERSION_NUM, repr(sorted(lig_features.items()))))
+    # 戳与母版同目录（cache），交付目录仍只放 4 个文件；母版缺省落在构建目录下，
     # 因此路径按母版所在目录解析，与调用方的 cwd 无关。
     stamp = os.path.join(os.path.dirname(os.path.abspath(master_path)),
                          f"export-{slug}.stamp")
     return [master_path], sources, salt, stamp
 
 
-# 站点样例字：构建时并入完整 VF 与前端子集的字集，防止网页示例文案被裁掉。
+# 站点样例字：构建第 2.5 步并进完整 VF 的字集，防止网页示例文案被裁掉。
 # 直接随代码维护，不再单独存文件；编辑时保持与站点展示文案一致。
 SAMPLE_TEXT = r"""!"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\]^_`abcdefghijklmnopqrstuvwxyz{|}~
 从思源到等宽一次降维再升维你好世界连字可变思源骨架
@@ -105,10 +94,8 @@ AXIS_NAMES = {
 WEIGHT_STYLES = [("Thin", 100), ("ExtraLight", 200), ("Light", 300), ("Regular", 400),
                  ("Medium", 500), ("SemiBold", 600), ("Bold", 700), ("ExtraBold", 800),
                  ("Heavy", 900)]
-VERSION = "Version 2"
-VERSION_NUM = "2"
-# 前端子集固定为单档字重：可变子集里 75–82% 是 gvar，钉死一档能省一个数量级。
-SUBSET_WEIGHT = 400
+VERSION = "Version 3"
+VERSION_NUM = "3"
 
 # 西文与符号的 Unicode 区间（按 OpenType/Unicode 区块）
 UNICODE_RANGES = [
@@ -169,11 +156,6 @@ def _unicodes(extra_text, chinese):
         if not ch.isspace():
             cps.add(ord(ch))
     return sorted(cps)
-
-
-def subset_unicodes(extra_text=""):
-    """前端子集：GB2312 一级 3755 字 + 西文/符号 + 站点样例。"""
-    return _unicodes(extra_text, gb2312_level1_chars())
 
 
 def vf_unicodes(extra_text=""):
@@ -377,10 +359,9 @@ def weight_variation(font, probes=("A", "一")):
     return {ch: varies(ch) for ch in probes}
 
 
-def export(vf_path, family, slug, outdir=None, extra_text="",
+def export(vf_path, family, slug, outdir=None,
            family_cn="", publisher="", styles=None, vendor="MCH",
-           ligatures=None, ligature_features=None, layout_features=None,
-           log=print):
+           ligatures=None, ligature_features=None, log=print):
     dir_name, base = FAMILY_TARGETS.get(slug, (slug.lower(), slug.lower()))
     if outdir is None:
         outdir = os.path.join(TARGETS, dir_name)
@@ -402,67 +383,27 @@ def export(vf_path, family, slug, outdir=None, extra_text="",
     log(f"[export] 字重轴实际变化: {variation}")
     if not all(variation.values()):
         raise SystemExit(f"字重轴没有真实轮廓变化，拒绝导出: {variation}")
-    # 四类产物分开计时，woff2 压缩历来是导出步最大头
+    # 各产物分开计时，woff2 压缩历来是导出步最大头
     _step = time.time()
     font.save(vf_ttf)
     log(f"[6] {os.path.basename(vf_ttf)} {time.time()-_step:.1f}s")
     _step = time.time()
     font.save(vf_otf)            # OpenType（同轮廓，.otf 封装）
     log(f"[6] {os.path.basename(vf_otf)} {time.time()-_step:.1f}s")
-    # woff2 攒进同一批并行压缩（见 _save_woff2_batch），位置挪到子集之后
+    # woff2 攒进同一批并行压缩（见 _save_woff2_batch），排在 ttf/otf 之后
     woff2_jobs = [(vf_ttf, vf_woff2)]
     log(f"[export] VF  -> {vf_ttf} / {vf_otf} / {vf_woff2}")
 
-    # ---------- 2) 前端子集（固定 400 单档） ----------
-    web_ttf = os.path.join(outdir, f"{base}-subset.ttf")
-    web_otf = os.path.join(outdir, f"{base}-subset.otf")
-    web_woff2 = os.path.join(outdir, f"{base}-subset.woff2")
-
-    # subset 一类 = pyftsubset 裁字集 + 钉 400 单档 + 名称表重写，产出 <base>-subset.ttf
-    _step = time.time()
-    cps = subset_unicodes(extra_text)
-    fd, unifile = tempfile.mkstemp(suffix=".txt")
-    fd2, subvar_ttf = tempfile.mkstemp(suffix=".ttf")
-    os.close(fd)
-    os.close(fd2)
-    try:
-        with open(unifile, "w", encoding="utf-8") as fh:
-            fh.write(",".join(f"U+{c:04X}" for c in cps))
-        # 先按字集裁可变字体（体积先降下来），再钉到 400：子集只保留单档轮廓，
-        # 不生成 fvar/gvar/HVAR，因此不能随字重变化。
-        run_subset(vf_ttf, subvar_ttf, unifile, layout_features)
-        from fontTools.varLib.instancer import instantiateVariableFont
-        static = TTFont(subvar_ttf)
-        instantiateVariableFont(static, {"wght": float(SUBSET_WEIGHT)}, inplace=True)
-        if "OS/2" in static:
-            static["OS/2"].usWeightClass = SUBSET_WEIGHT
-        static.save(web_ttf)
-    finally:
-        for p in (unifile, subvar_ttf):
-            if os.path.exists(p):
-                os.remove(p)
-
-    # 子集也补写名称表（pyftsubset 已带 name，但保证族名一致）
-    wf = TTFont(web_ttf)
-    apply_names(wf, family, version, copyright_text, family_cn, publisher,
-                styles=styles, vendor=vendor)
-    wf.save(web_ttf)
-    log(f"[6] {os.path.basename(web_ttf)} {time.time()-_step:.1f}s")
-    _step = time.time()
-    wf.save(web_otf)
-    log(f"[6] {os.path.basename(web_otf)} {time.time()-_step:.1f}s")
-    woff2_jobs.append((web_ttf, web_woff2))
-
-    # ---------- 2.5) 两枚 woff2 并行压缩 ----------
-    # 完整版与子集的 woff2 互不依赖，凑一批并行；ttf/otf 仍按原顺序串行落盘，
-    # 不打乱 head/名表依赖。brotli 期间 GIL 释放，两线程即两核并行。
+    # ---------- 2) woff2 并行压缩 ----------
+    # woff2 压缩与 ttf/otf 落盘解耦，攒成一批走并行入口，不打乱 head/名表依赖。
+    # brotli 期间 GIL 释放，多线程即多核并行；批内单枚时自然退化为单线程。
     _save_woff2_batch(woff2_jobs, log)
 
-    # ---------- 3) CSS 声明：全集优先，子集兜底 ----------
+    # ---------- 3) CSS 声明：完整 VF 单条 @font-face ----------
     feats = ligature_features or {"calt": 1, "liga": 1}
     feature_css = ", ".join(f'"{tag}" 1' for tag in feats)
     css_path = os.path.join(outdir, f"{base}.css")
-    css = f"""/* {family} / {family_cn or family} — 全集优先，子集兜底。
+    css = f"""/* {family} / {family_cn or family} — 完整可变字体，wght 100-900。
    把字体文件与本 CSS 放在同一目录，或按实际部署路径改 src。 */
 @font-face {{
   font-family: "{family}";
@@ -472,20 +413,11 @@ def export(vf_path, family, slug, outdir=None, extra_text="",
   font-style: normal;
   font-display: swap;
 }}
-@font-face {{
-  font-family: "{family} Subset";
-  src: url("./{base}-subset.woff2") format("woff2"),
-       url("./{base}-subset.ttf") format("truetype");
-  font-weight: 100 900;            /* 单档静态轮廓，加载期间顶住所有字重 */
-  font-style: normal;
-  font-display: swap;
-}}
 
-/* 用法：完整 VF 放字体栈第一位，子集排后面。完整字体下载期间，浏览器
-   按栈先用体积更小的子集顶上任意字重；完整 VF 到位后覆盖全部字形与真实
-   字重。换另一款字体时，把类名与字体名换成对应系列即可。 */
+/* 用法：完整 VF 放字体栈第一位，其后接系统等宽字体兜底。换另一款字体时，
+   把类名与字体名换成对应系列即可。 */
 .{base} {{
-  font-family: "{family}", "{family} Subset", ui-monospace, monospace;
+  font-family: "{family}", ui-monospace, monospace;
   font-feature-settings: {feature_css};
 }}
 """
@@ -494,28 +426,28 @@ def export(vf_path, family, slug, outdir=None, extra_text="",
     log(f"[export] CSS -> {css_path}")
 
     # ---------- 4) 校验 ----------
-    checks = TTFont(web_ttf)
+    checks = TTFont(vf_ttf)
     cmap = checks.getBestCmap()
-    if "fvar" in checks or "gvar" in checks:
-        raise SystemExit("Web 子集应为 400 静态字体，但仍有可变表")
-    weight_class = checks["OS/2"].usWeightClass if "OS/2" in checks else None
-    if weight_class != SUBSET_WEIGHT:
-        raise SystemExit(f"Web 子集字重 {weight_class}，期望 {SUBSET_WEIGHT}")
-    lig = verify_ligatures(web_ttf, ligatures, ligature_features)
+    # 交付字体必须仍带真实字重轴（不是被钉死的静态件），连字实测也必须保留。
+    if "fvar" not in checks:
+        raise SystemExit("交付的完整字体缺 fvar，字重轴丢失")
+    lig = verify_ligatures(vf_ttf, ligatures, ligature_features)
     ok = all(lig.values())
-    log(f"[export] Web -> {web_ttf} / {web_otf} / {web_woff2}")
-    log(f"[export] Web subset: {checks['maxp'].numGlyphs} glyphs, "
-        f"{len(cmap)} codepoints, static wght={weight_class}")
     log(f"[export] ligatures preserved: {lig} -> {'OK' if ok else 'FAIL'}")
     if not ok:
-        raise SystemExit("ligature verification failed in subset")
+        raise SystemExit("ligature verification failed in delivered font")
+    log(f"[export] delivery: {checks['maxp'].numGlyphs} glyphs, "
+        f"{len(cmap)} codepoints, wght={checks['fvar'].axes[0].minValue:g}-"
+        f"{checks['fvar'].axes[0].maxValue:g}")
 
-    for p in (vf_ttf, vf_otf, vf_woff2, web_ttf, web_otf, web_woff2, css_path):
+    # 交付齐全性：四枚产物都必须落盘且非空，缺一枚即视为导出失败。
+    for p in (vf_ttf, vf_otf, vf_woff2, css_path):
+        if not os.path.exists(p) or os.path.getsize(p) == 0:
+            raise SystemExit(f"交付文件缺失或为空: {p}")
         log(f"   {os.path.basename(p):24} {os.path.getsize(p)/1024:8.1f} KB")
 
     return {
         "vf": [vf_ttf, vf_otf, vf_woff2],
-        "web": [web_ttf, web_otf, web_woff2],
         "css": css_path,
     }
 
@@ -527,6 +459,5 @@ if __name__ == "__main__":
         ROOT, "targets", "cache", "hei", "MochuanHei-master.ttf")
     family = sys.argv[2] if len(sys.argv) > 2 else "Mochuan Hei"
     slug = sys.argv[3] if len(sys.argv) > 3 else "MochuanHei"
-    sample = SAMPLE_TEXT
-    export(vf, family, slug, extra_text=sample,
+    export(vf, family, slug,
            family_cn="墨川黑", publisher="Mochuan Project Authors")
