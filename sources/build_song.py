@@ -376,7 +376,7 @@ _run_per_weight("2.5", _subset_weight, WEIGHTS)
 from fontTools.designspaceLib import DesignSpaceDocument, AxisDescriptor, SourceDescriptor
 
 DESIGNSPACE = "MochuanSong.designspace"
-VER = "Version 3"
+VER = "Version 1"
 COPY = f"Copyright {2026} {PUBLISHER}."
 _AXIS = ("wght", "Weight", 100, 900, 400)
 _VF_INPUTS = [f"SongMergedFull-{w}.ttf" for w in WEIGHTS]

@@ -7,6 +7,25 @@
 
 ---
 
+## 2026-12-05 · 发布重置：版本重计为 1、资产改为每族一个 zip
+
+前缀：`sources/export_fonts.py:97`（`VERSION` / `VERSION_NUM`）、
+`sources/build_hei.py:408`、`sources/build_song.py:379`、
+`.github/workflows/release.yml:245`（`TAG=version-*`）
+
+| 改造项 | 落点 | 要点 |
+|---|---|---|
+| 发布历史重置 | 远端 Releases 与 tags | 删光既有 Release（原 `latest` 改名而来的 `version-2` 一并删除）及其 tag，版本号从 0 起重计 |
+| 交付版本重计为 1 | `sources/export_fonts.py`、`sources/build_hei.py`、`sources/build_song.py` | 三处常量同步改为 `Version 1` / `VERSION_NUM = "1"`；name 表 version 与 Unique ID（`Mochuan Hei; 1; MCH; …` / `Mochuan Song; 1; MCS; …`）随之改写，首次发布即 `version-1` |
+| 资产合并为每族一个 zip | `.github/workflows/release.yml` | Release 资产由 9 个散文件改为 `mochuan-hei-<ver>.zip` / `mochuan-song-<ver>.zip` 两包，每包含该族 `.ttf` / `.otf` / `.woff2` / `.css` 与 `LICENSE`；woff2 已是压缩格式，打包用 store 不再二次压缩 |
+| 站点字体回拉改取 zip | `.github/workflows/release.yml` | 兜底下载由按精确文件名拉两枚 woff2 改为拉对应 zip 后 `unzip` 取出 woff2，woff2 断言维持每族 1 |
+
+备注：站点字体经 `vite` 插件的 `/fonts/*` 路由提供，不引用 Release 资产文件名，故资产由
+散文件改 zip 对站点无影响；下载入口仍走 `/releases/latest` 重定向。重置后 `version-1`
+为全新起点，后续按 `version-N` 正常顺延。
+
+---
+
 ## 2026-12-05 · 交付子集下线与版本化 Release
 
 前缀：`sources/export_fonts.py:34`（`delivery_files`）、`sources/verify_fonts.py:20`
