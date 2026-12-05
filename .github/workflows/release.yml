@@ -267,9 +267,6 @@ jobs:
           cache: pnpm
           cache-dependency-path: '**/pnpm-lock.yaml'
 
-      - name: Install CJK fonts
-        run: sudo apt-get update && sudo apt-get install -y fonts-noto-cjk
-
       - name: Install site and e2e dependencies
         run: |
           pnpm -C website install --frozen-lockfile
