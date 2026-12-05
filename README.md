@@ -217,7 +217,7 @@ node sources/subpath-links.mjs
 ```
 
 - `verify.mjs`：字体实际被浏览器采用（CDP `isCustomFont`）、请求失败与控制台错误；
-- `states.mjs`：慢网/阻断字体时的加载提示、系统字体回退表现、移动端 390px 溢出；
+- `states.mjs`：慢网时的加载提示、移动端 390px 溢出、桌面整页截图；
 - `axis-1100.mjs`：滑杆 100/900、端点画布差异、页面字重跟随；
 - `subpath-links.mjs`：隔离预览子路径下字体、下载、LICENSE 链接（需先在 8001
   启动 `node sources/subpath-server.mjs`）。

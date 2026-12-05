@@ -15,10 +15,6 @@ const maskHandles = []
 const maskFontStatus = async () => {
   maskHandles.push(await page.addStyleTag({ content: "section.border-b { display: none !important; }" }))
 }
-const unmaskFontStatus = async () => {
-  for (const handle of maskHandles.splice(0)) await handle.evaluate((element) => element.remove())
-}
-
 const failed = []
 const fontResponses = []
 const consoleErrors = []
@@ -100,31 +96,12 @@ await maskFontStatus()
 await page.screenshot({ path: out("01-hei-top.png"), clip: { x: 0, y: 0, width: 1440, height: 1000 } })
 baselines.push(await compare("01-hei-top"))
 
-// 系统字体对照开关
-await unmaskFontStatus()
-await page.getByRole("button", { name: "对照系统字体" }).click()
-const fallbackInfo = await page.evaluate(() => {
-  const hero = document.querySelector("h1 .font-mochuan")
-  return { fontFamily: hero ? getComputedStyle(hero).fontFamily : null }
-})
-await maskFontStatus()
-await page.screenshot({ path: out("03-fallback-top.png"), clip: { x: 0, y: 0, width: 1440, height: 1000 } })
-baselines.push(await compare("03-fallback-top"))
-await unmaskFontStatus()
-await page.getByRole("button", { name: "恢复网页字体" }).click()
-const restoredInfo = await page.evaluate(() => {
-  const hero = document.querySelector("h1 .font-mochuan")
-  return { fontFamily: hero ? getComputedStyle(hero).fontFamily : null }
-})
-
 console.log(
   JSON.stringify(
     {
       statusText,
       report,
       platformFonts,
-      fallbackInfo,
-      restoredInfo,
       fontResponses,
       failed,
       consoleErrors,

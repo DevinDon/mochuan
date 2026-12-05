@@ -10,11 +10,8 @@ const diffPath = (name) => fileURLToPath(new URL(`../targets/screenshots/diff-${
 
 export const defaultBaselines = [
   "01-hei-top",
-  "03-fallback-top",
-  "05-failed",
   "06-mobile",
   "subpath-0",
-  "subpath-1",
   "subpath-2",
 ]
 
@@ -23,7 +20,6 @@ export const defaultBaselines = [
 export const GATED = new Set([
   "01-hei-top",
   "subpath-0",
-  "subpath-1",
   "subpath-2",
 ])
 

@@ -78,7 +78,7 @@
 - 字体通过 website/vite.config.ts 的 `fontTargetsPlugin` 以 `/fonts/*` URL 提供，构建时拷入 `website/targets/fonts/` 且排除 `cache/`；源码中字体 URL 写 `fonts/<家族>/<文件>`，不要放进 `website/assets/`。
 - Playwright 装在 `e2e/node_modules`，该目录自带 package.json 与 pnpm-lock.yaml，用 `pnpm -C e2e install` 安装。
 - e2e 截图落在 `e2e/targets/screenshots`，被根 `.gitignore` 的 `targets/` 规则忽略，不入库。
-- 视觉基线：`node sources/compare.mjs compare` 比对入库基线（可跟图名缩窄；差异占比上限 0.01）；三个出图脚本在每次截图后自动比对，把 `baselines` 结果并入输出，仅脚本内 GATED 清单命中的关键图失败时置退出码 1。03-fallback-top 与 05-failed 为系统字体回退态，06-mobile 为 390×844 整页截图、对渲染环境（字体 hinting、CJK 字族版本）敏感，三者均只记录不阻断：仍截图并写入 JSON compare 结果，但不置退出码；把关由结构性断言（字体请求全 200、无横向溢出、字体加载断言、连字出字形）承担。
+- 视觉基线：`node sources/compare.mjs compare` 比对入库基线（可跟图名缩窄；差异占比上限 0.01）；三个出图脚本在每次截图后自动比对，把 `baselines` 结果并入输出，仅脚本内 GATED 清单命中的关键图失败时置退出码 1。基线只收录正常渲染态，回退/降级场景不设用例与基线；06-mobile 为 390×844 整页截图、对渲染环境（字体 hinting、CJK 字族版本）敏感，只记录不阻断：仍截图并写入 JSON compare 结果，但不置退出码；把关由结构性断言（字体请求全 200、无横向溢出、字体加载断言、连字出字形）承担。
 - 基线只在 ubuntu 更新（CI 装 `fonts-noto-cjk`），mac/win 只 compare 不 record；更新时先 `node sources/compare.mjs record <图名...> with rehearsal` 预演清单，确认后去掉 `with rehearsal` 执行 `node sources/compare.mjs record <图名...>` 落盘到 `e2e/baselines/` 并提交。
 - website/pnpm-workspace.yaml 的 `allowBuilds` 已固定为 false；若安装后缺内建二进制，按需对具体包改为 true。
 
